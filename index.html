@@ -1440,7 +1440,8 @@
       const view = new DataView(buffer);
       const bytes = new Uint8Array(buffer);
       const hdrStart = 839;
-      const nVars = view.getUint16(8, false);
+      // Bytes 0..8 are null-terminated "Tsbi5@@#\0"; variable count is uint16 LE at byte 9
+      const nVars = view.getUint16(9, true);
       const dataStart = hdrStart + nVars * 72;
       if (nVars <= 0 || dataStart >= bytes.length) {
         alert("Ugyldig eller tom BSim .g97-fil.");
@@ -1452,10 +1453,14 @@
 
       const winDec = new TextDecoder("windows-1252");
       const varNames = [];
+      const varDivisors = [];
       for (let i = 0; i < nVars; i++) {
-        const slice = bytes.subarray(hdrStart + i * 72, hdrStart + (i + 1) * 72);
+        const recOff = hdrStart + i * 72;
+        const slice = bytes.subarray(recOff, recOff + 72);
         const zeroIdx = slice.indexOf(0);
         varNames.push(winDec.decode(zeroIdx >= 0 ? slice.subarray(0, zeroIdx) : slice));
+        const div = view.getUint32(recOff + 68, true);
+        varDivisors.push(div > 0 ? div : 1);
       }
 
       const { extIdx, windIdx, zoneEntries } = extractColumnLayout(varNames, true);
@@ -1499,7 +1504,7 @@
           const dm = dayMeta[d];
           const dayBase = dataStart + d * dayBytes;
           for (let h = 0; h < 24; h++) {
-            const readCol = (vi) => vi >= 0 ? safeFloat(dayBase + (vi * 24 + h) * 4) : 0;
+            const readCol = (vi) => vi >= 0 ? safeFloat(dayBase + (vi * 24 + h) * 4) / varDivisors[vi] : 0;
             let ext = readCol(extIdx);
             let wind = readCol(windIdx);
             if (wind < -50 || wind > 100) wind = 0;
