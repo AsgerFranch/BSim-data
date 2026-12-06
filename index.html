@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="da">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BSim Graphic Studio v2.1 — Arkitektonisk Data, DS/EN 16798 & BSim Inspektør</title>
+  <title>BSim Graphic Studio v2.1 — Architectural Data, DS/EN 16798 &amp; BSim Inspector</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -171,22 +171,41 @@
     .checkbox-row input { accent-color: var(--accent); width: 14px; height: 14px; }
 
     /* BUTTONS */
+    .export-actions {
+      margin-top: auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
     .btn-export {
       margin-top: auto;
       background: var(--text-main);
       color: #FFFFFF;
       border: none;
-      padding: 12px 14px;
+      padding: 11px 10px;
       border-radius: 6px;
       font-family: var(--font-mono);
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 500;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
+      gap: 6px;
       transition: background 0.15s ease;
+    }
+
+    .export-actions .btn-export { margin-top: 0; }
+    .btn-export.btn-export-png {
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+    }
+    .btn-export.btn-export-png:hover {
+      background: var(--accent);
+      color: #FFFFFF;
+      border-color: var(--accent);
     }
 
     .btn-export:hover { background: var(--accent); }
@@ -545,7 +564,7 @@
   <!-- SIDEBAR -->
   <aside class="sidebar">
     <div class="brand">
-      <span class="brand-tag">Arkitektonisk Analyse // DS/EN 16798 & BR18</span>
+      <span class="brand-tag">Architectural Analysis // DS/EN 16798 &amp; BR18</span>
       <h1>BSim Graphic Studio 2.1</h1>
     </div>
 
@@ -553,11 +572,11 @@
     <div class="control-group">
       <span class="section-label">01 // Data Input (.txt / .g97)</span>
       <div class="dropzone" id="dropzone">
-        <div class="dropzone-title">Træk BSim-udtræk hertil</div>
-        <div class="dropzone-sub">Eller klik for at vælge fil<br>(.txt, .tsv, .csv eller .g97 fra BSim)</div>
+        <div class="dropzone-title">Drop BSim export here</div>
+        <div class="dropzone-sub">Or click to select a file<br>(.txt, .tsv, .csv or .g97 from BSim)</div>
         <input type="file" id="fileInput" accept=".txt,.csv,.tsv,.g97" style="display:none">
       </div>
-      <button class="btn-secondary" id="openPasteBtn">Indsæt rå tekst fra udklipsholder</button>
+      <button class="btn-secondary" id="openPasteBtn">Paste raw text from clipboard</button>
 
       <div class="zone-badge">
         <span class="label">ZONE:</span>
@@ -565,131 +584,142 @@
         <select id="zoneSelect" style="display:none; max-width:195px; padding:3px 6px; font-family:var(--font-mono); font-size:11px; font-weight:600;"></select>
       </div>
       <div class="zone-badge">
-        <span class="label">DATAPUNKTER:</span>
-        <span class="val" id="rowCountDisplay">8.760 timer</span>
+        <span class="label">DATA POINTS:</span>
+        <span class="val" id="rowCountDisplay">8,760 hrs</span>
       </div>
     </div>
 
     <!-- 02 // CUSTOM THRESHOLDS & OCCUPANCY -->
     <div class="control-group">
-      <span class="section-label">02 // Grænseværdier & Brugstid</span>
+      <span class="section-label">02 // Thresholds &amp; Occupancy</span>
 
       <div class="field">
-        <label>Temperatur-parameter</label>
+        <label>Temperature metric</label>
         <select id="tempMetricSelect">
-          <option value="ti">Ti (Indetemp. °C)</option>
-          <option value="top" id="optTopMetric" disabled>Top (Operativ temp. °C — ikke i fil)</option>
-          <option value="timean">TiMean (Middel Indetemp. °C)</option>
+          <option value="ti">Ti (Indoor air temp. °C)</option>
+          <option value="top" id="optTopMetric" disabled>Top (Operative temp. °C — not in file)</option>
+          <option value="timean">TiMean (Mean indoor temp. °C)</option>
         </select>
       </div>
 
       <div class="row-2">
         <div class="field">
-          <label>Grænse 1 (°C)</label>
+          <label>Limit 1 (°C)</label>
           <input type="number" id="limit1Input" step="0.5" min="18" max="35" value="26.0">
         </div>
         <div class="field">
-          <label>Krav 1 (Max t)</label>
+          <label>Max 1 (hrs)</label>
           <input type="number" id="maxHours1Input" step="5" min="0" max="1000" value="100">
         </div>
       </div>
 
       <div class="row-2">
         <div class="field">
-          <label>Grænse 2 (°C)</label>
+          <label>Limit 2 (°C)</label>
           <input type="number" id="limit2Input" step="0.5" min="18" max="35" value="27.0">
         </div>
         <div class="field">
-          <label>Krav 2 (Max t)</label>
+          <label>Max 2 (hrs)</label>
           <input type="number" id="maxHours2Input" step="5" min="0" max="1000" value="25">
         </div>
       </div>
 
       <div class="field">
-        <label>Bygnings- / Brugstidsprofil</label>
+        <label>Building / Occupancy profile</label>
         <select id="schedulePreset">
-          <option value="all">Hele døgnet (01–24, Alle dage)</option>
-          <option value="office">Kontor / Institution (08–17, Hverdage)</option>
-          <option value="bedroom">Bolig / Soveværelse (22–08, Alle dage)</option>
-          <option value="daytime">Dagtimer (07–22, Alle dage)</option>
+          <option value="all">Full day (01–24, All days)</option>
+          <option value="office">Office / Institution (08–17, Weekdays)</option>
+          <option value="bedroom">Residential / Bedroom (22–08, All days)</option>
+          <option value="daytime">Daytime (07–22, All days)</option>
         </select>
       </div>
 
       <div class="row-2">
         <div class="field">
-          <label>Fra kl. (1-24)</label>
+          <label>From hr (1–24)</label>
           <input type="number" id="occStart" min="1" max="24" value="1">
         </div>
         <div class="field">
-          <label>Til kl. (1-24)</label>
+          <label>To hr (1–24)</label>
           <input type="number" id="occEnd" min="1" max="24" value="24">
         </div>
       </div>
 
       <label class="checkbox-row">
         <input type="checkbox" id="weekdaysOnly">
-        <span>Kun hverdage (Man–Fre) i tællere</span>
+        <span>Weekdays only (Mon–Fri) in counters</span>
       </label>
 
       <label class="checkbox-row">
         <input type="checkbox" id="maskNonOcc" checked>
-        <span>Nedton timer uden for brugstid</span>
+        <span>Dim hours outside occupancy</span>
       </label>
 
       <label class="checkbox-row">
         <input type="checkbox" id="highlightOverheat" checked>
-        <span>Markér grænse-overskridelser skarpt</span>
+        <span>Highlight limit exceedances sharply</span>
       </label>
     </div>
 
     <!-- 03 // GRAPH SPECIFIC OPTIONS -->
     <div class="control-group">
-      <span class="section-label">03 // Visningsvalg</span>
+      <span class="section-label">03 // Display Options</span>
       
       <div class="field">
-        <label>Komfort-Sky: Farvelæg prikker efter</label>
+        <label>Comfort Cloud: Color points by</label>
         <select id="cloudColorBy">
-          <option value="temp">Indetemperatur (Ti °C)</option>
-          <option value="air">Luftskifte (AirChange h⁻¹)</option>
-          <option value="sun">Solindfald (GrossSun kW)</option>
+          <option value="temp">Indoor temp. (Ti °C)</option>
+          <option value="air">Air change rate (AirChange h⁻¹)</option>
+          <option value="sun">Solar gain (GrossSun kW)</option>
         </select>
       </div>
 
       <div class="field">
-        <label>Døgnets Puls: Analyseperiode</label>
+        <label>Day Wheel (24h): Analysis period</label>
         <select id="pulsePeriod">
-          <option value="summer">Sommer (Jun – Aug)</option>
-          <option value="july">Højsommer (Juli måned)</option>
-          <option value="August">Sensommer (August måned)</option>
-          <option value="peakday">Varmeste døgn (Peak Day)</option>
-          <option value="spring">Forår (Mar – Maj)</option>
-          <option value="winter">Vinter (Dec – Feb)</option>
-          <option value="all">Hele året (Gennemsnit)</option>
+          <option value="summer">Summer (Jun – Aug)</option>
+          <option value="july">Peak Summer (July)</option>
+          <option value="august">Late Summer (August)</option>
+          <option value="peakday">Hottest Day (Peak Day)</option>
+          <option value="day">Specific Day (Single 24h)</option>
+          <option value="spring">Spring (Mar – May)</option>
+          <option value="winter">Winter (Dec – Feb)</option>
+          <option value="all">Full Year (Average)</option>
         </select>
       </div>
     </div>
 
     <!-- 04 // BOARD THEME -->
     <div class="control-group" style="border-bottom:none;">
-      <span class="section-label">04 // Plansche Farvetema</span>
+      <span class="section-label">04 // Board Color Theme</span>
       <div class="field">
         <select id="themeSelect">
-          <option value="nordic">Nordic Terracotta (Sand / Skifer / Rust)</option>
-          <option value="mono">Architectural Monochrome (Sort / Hvid / Rød)</option>
-          <option value="fjord">Nordic Fjord & Pine (Isblå / Salvie / Okker)</option>
+          <option value="nordic">Nordic Terracotta (Sand / Slate / Rust)</option>
+          <option value="mono">Architectural Monochrome (Black / White / Red)</option>
+          <option value="fjord">Nordic Fjord &amp; Pine (Ice Blue / Sage / Ochre)</option>
           <option value="blueprint">Technical Blueprint (Navy / Cyan / Amber)</option>
         </select>
       </div>
     </div>
 
-    <button class="btn-export" id="exportSvgBtn">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-        <polyline points="7 10 12 15 17 10"/>
-        <line x1="12" y1="15" x2="12" y2="3"/>
-      </svg>
-      EKSPORTÉR VEKTOR SVG
-    </button>
+    <div class="export-actions">
+      <button class="btn-export" id="exportSvgBtn" title="Download vector SVG for Illustrator / InDesign">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        SVG
+      </button>
+      <button class="btn-export btn-export-png" id="exportPngBtn" title="Download 3× high-DPI PNG for reports">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        3× PNG
+      </button>
+    </div>
   </aside>
 
   <!-- MAIN CONTENT -->
@@ -698,34 +728,34 @@
     <header class="topbar">
       <div class="tabs">
         <button class="tab-btn active" data-tab="tapestry">01 // THERMAL TAPESTRY</button>
-        <button class="tab-btn" data-tab="cloud">02 // KOMFORT-SKY & VARIGHED</button>
-        <button class="tab-btn" data-tab="pulse">03 // DØGNETS PULS (24H)</button>
-        <button class="tab-btn" data-tab="adaptive">04 // ADAPTIV KOMFORT (EN 16798)</button>
-        <button class="tab-btn" data-tab="inspector">05 // BSIM DATA-INSPEKTØR</button>
+        <button class="tab-btn" data-tab="cloud">02 // COMFORT CLOUD &amp; DURATION</button>
+        <button class="tab-btn" data-tab="pulse">03 // DAY WHEEL (24H)</button>
+        <button class="tab-btn" data-tab="adaptive">04 // ADAPTIVE COMFORT (EN 16798)</button>
+        <button class="tab-btn" data-tab="inspector">05 // BSIM DATA INSPECTOR</button>
       </div>
 
       <div class="kpi-strip">
         <div class="kpi-item">
-          <span class="kpi-label" id="kpiLabel1">Timer &gt; 26,0 °C (≤ 100t)</span>
+          <span class="kpi-label" id="kpiLabel1">Hours &gt; 26.0 °C (≤ 100h)</span>
           <div class="kpi-value">
-            <span id="kpiVal1">0 t</span>
-            <span class="badge-status badge-ok" id="badge1">OK</span>
+            <span id="kpiVal1">0 h</span>
+            <span class="badge-status badge-ok" id="badge1">PASS</span>
           </div>
         </div>
         <div class="kpi-item">
-          <span class="kpi-label" id="kpiLabel2">Timer &gt; 27,0 °C (≤ 25t)</span>
+          <span class="kpi-label" id="kpiLabel2">Hours &gt; 27.0 °C (≤ 25h)</span>
           <div class="kpi-value">
-            <span id="kpiVal2">0 t</span>
-            <span class="badge-status badge-ok" id="badge2">OK</span>
+            <span id="kpiVal2">0 h</span>
+            <span class="badge-status badge-ok" id="badge2">PASS</span>
           </div>
         </div>
         <div class="kpi-item">
           <span class="kpi-label">Max Temp. (Peak)</span>
-          <div class="kpi-value" id="kpiMaxTemp">0,0 °C</div>
+          <div class="kpi-value" id="kpiMaxTemp">0.0 °C</div>
         </div>
         <div class="kpi-item">
-          <span class="kpi-label">Max Luftskifte</span>
-          <div class="kpi-value" id="kpiMaxAir">0,0 h⁻¹</div>
+          <span class="kpi-label">Max Air Change</span>
+          <div class="kpi-value" id="kpiMaxAir">0.0 h⁻¹</div>
         </div>
       </div>
     </header>
@@ -733,22 +763,48 @@
     <!-- CANVAS AREA -->
     <div class="canvas-wrap">
 
+      <!-- CONTEXT BAR FOR TAB 03: DAY WHEEL -->
+      <div class="context-bar" id="pulseContextBar">
+        <div class="context-row">
+          <div class="nav-group">
+            <strong style="font-family:var(--font-mono); font-size:11px;">DAY WHEEL PERIOD:</strong>
+            <select id="pulsePeriodBar" style="width:200px;">
+              <option value="summer">Summer (Jun – Aug)</option>
+              <option value="july">Peak Summer (July)</option>
+              <option value="august">Late Summer (August)</option>
+              <option value="peakday">Hottest Day (Peak Day)</option>
+              <option value="day">Specific Day (Single 24h)</option>
+              <option value="spring">Spring (Mar – May)</option>
+              <option value="winter">Winter (Dec – Feb)</option>
+              <option value="all">Full Year (Average)</option>
+            </select>
+            <select id="pulseDaySelect" style="width:185px; display:none;"></select>
+            <span id="pulseOccHint" style="font-family:var(--font-mono); font-size:10.5px; color:var(--text-muted); margin-left:6px;"></span>
+          </div>
+          <div class="series-toggles">
+            <label class="checkbox-row"><input type="checkbox" id="pulseHighlightUnocc" checked> <span>Highlight unoccupied passive ventilation</span></label>
+            <label class="checkbox-row"><input type="checkbox" id="pulseShowExtWheel" checked> <span>Outdoor temp. on wheel</span></label>
+            <label class="checkbox-row"><input type="checkbox" id="pulseWeekdaysOnly"> <span>Weekdays only</span></label>
+          </div>
+        </div>
+      </div>
+
       <!-- CONTEXT BAR FOR TAB 04: ADAPTIVE COMFORT -->
       <div class="context-bar" id="adaptiveContextBar">
         <div class="context-row">
           <div class="nav-group">
-            <strong style="font-family:var(--font-mono); font-size:11px;">DS/EN 16798-1 PERIODE:</strong>
-            <select id="adaptivePeriodSelect" style="width:255px;">
-              <option value="active">Aktiv adaptiv sæson (Θrm ≥ 10 °C, Maj–Sep)</option>
-              <option value="all">Hele året (Jan–Dec inkl. opvarmningssæson)</option>
-              <option value="summer">Kun sommermåneder (Jun–Aug)</option>
+            <strong style="font-family:var(--font-mono); font-size:11px;">DS/EN 16798-1 PERIOD:</strong>
+            <select id="adaptivePeriodSelect" style="width:270px;">
+              <option value="active">Active adaptive season (Θrm ≥ 10 °C, May–Sep)</option>
+              <option value="all">Full year (Jan–Dec incl. heating season)</option>
+              <option value="summer">Summer months only (Jun–Aug)</option>
             </select>
           </div>
           <div class="series-toggles">
-            <label class="checkbox-row"><input type="checkbox" id="showOptimum" checked> <span>θc (Termisk optimum)</span></label>
-            <label class="checkbox-row"><input type="checkbox" id="showCat1" checked> <span>Kat. I (θc +2/-3K)</span></label>
-            <label class="checkbox-row"><input type="checkbox" id="showCat2" checked> <span>Kat. II (θc +3/-4K)</span></label>
-            <label class="checkbox-row"><input type="checkbox" id="showCat3" checked> <span>Kat. III (θc +4/-5K)</span></label>
+            <label class="checkbox-row"><input type="checkbox" id="showOptimum" checked> <span>θc (Thermal optimum)</span></label>
+            <label class="checkbox-row"><input type="checkbox" id="showCat1" checked> <span>Cat. I (θc +2/-3K)</span></label>
+            <label class="checkbox-row"><input type="checkbox" id="showCat2" checked> <span>Cat. II (θc +3/-4K)</span></label>
+            <label class="checkbox-row"><input type="checkbox" id="showCat3" checked> <span>Cat. III (θc +4/-5K)</span></label>
           </div>
         </div>
       </div>
@@ -757,21 +813,21 @@
       <div class="context-bar" id="inspectorContextBar">
         <div class="context-row">
           <div class="nav-group">
-            <strong style="font-family:var(--font-mono); font-size:11px;">VISNING:</strong>
-            <select id="inspScopeSelect" style="width:140px;">
-              <option value="day">Dag (24 timer)</option>
-              <option value="week">Uge (168 timer)</option>
-              <option value="month">Måned</option>
-              <option value="total">Total (Hele året)</option>
+            <strong style="font-family:var(--font-mono); font-size:11px;">VIEW:</strong>
+            <select id="inspScopeSelect" style="width:145px;">
+              <option value="day">Day (24 hours)</option>
+              <option value="week">Week (168 hours)</option>
+              <option value="month">Month</option>
+              <option value="total">Total (Full year)</option>
             </select>
 
             <button class="btn-secondary" id="inspPrevBtn">◀</button>
             <select id="inspIndexSelect" style="width:175px;"></select>
             <button class="btn-secondary" id="inspNextBtn">▶</button>
 
-            <button class="btn-accent-outline" id="inspPeakDayBtn" title="Hop til dagen med årets højeste indetemperatur">🔥 Varmeste Dag</button>
-            <button class="btn-accent-outline" id="inspPeakWeekBtn" title="Hop til ugen med flest timer over temperaturgrænsen">🔥 Højest belastede uge</button>
-            <button class="btn-secondary" id="saveBookmarkBtn" title="Gem denne dag/uge/måned i hurtiglisten herunder">📌 Gem visning</button>
+            <button class="btn-accent-outline" id="inspPeakDayBtn" title="Jump to the day with the highest indoor temperature">Peak Day</button>
+            <button class="btn-accent-outline" id="inspPeakWeekBtn" title="Jump to the week with the most hours above Limit 1">Peak Load Week</button>
+            <button class="btn-secondary" id="saveBookmarkBtn" title="Save this day/week/month to quick bookmarks below">Save View</button>
           </div>
 
           <div class="series-toggles">
@@ -786,7 +842,7 @@
 
         <!-- SAVED BOOKMARKS ROW -->
         <div class="bookmarks-row" id="bookmarksRow">
-          <span style="font-family:var(--font-mono); font-size:10px; color:var(--text-muted); font-weight:600;">GEMTE DAGE/UGER:</span>
+          <span style="font-family:var(--font-mono); font-size:10px; color:var(--text-muted); font-weight:600;">SAVED VIEWS:</span>
           <div id="bookmarksList" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
         </div>
       </div>
@@ -797,19 +853,19 @@
       <!-- TAB 05: SCROLLABLE BSIM TABLE -->
       <div class="bsim-table-panel" id="bsimTablePanel">
         <div class="table-header-bar">
-          <span id="tablePeriodTitle">BSIM TIMEVÆRDIER // VALGT PERIODE</span>
-          <span id="tableRowSummary" style="color:var(--text-muted);">Viser 24 rækker</span>
+          <span id="tablePeriodTitle">BSIM HOURLY DATA // SELECTED PERIOD</span>
+          <span id="tableRowSummary" style="color:var(--text-muted);">Showing 24 rows</span>
         </div>
         <div class="table-scroll">
           <table class="bsim-table">
             <thead>
               <tr>
-                <th style="text-align:left;">Dato &amp; Tid</th>
-                <th>Dag i år</th>
+                <th style="text-align:left;">Date &amp; Time</th>
+                <th>Day of Year</th>
                 <th>Ti (°C)</th>
                 <th>TiMean (°C)</th>
                 <th>ExtTmp (°C)</th>
-                <th>Løbende Ude Θrm (°C)</th>
+                <th>Running Mean Θrm (°C)</th>
                 <th>AirChange (h⁻¹)</th>
                 <th>GrossSun (kW)</th>
                 <th>WindSpeed (m/s)</th>
@@ -830,11 +886,11 @@
   <div class="modal-backdrop" id="pasteModal">
     <div class="modal">
       <div style="display:flex; justify-content:space-between; align-items:center;">
-        <strong style="font-family:var(--font-mono); font-size:12px;">INDSÆT RÅ BSIM DATA (FRA EXCEL ELLER TXT)</strong>
-        <button class="btn-secondary" id="closePasteBtn">Luk</button>
+        <strong style="font-family:var(--font-mono); font-size:12px;">PASTE RAW BSIM DATA (FROM EXCEL OR TXT)</strong>
+        <button class="btn-secondary" id="closePasteBtn">Close</button>
       </div>
-      <textarea id="pasteArea" placeholder="Year	Month	Day	Hour	Ti(ThermalZone_SouthBedroom)蚓	AirChange..."></textarea>
-      <button class="btn-export" id="applyPasteBtn" style="margin-top:0;">INDLÆS DATA</button>
+      <textarea id="pasteArea" placeholder="Year	Month	Day	Hour	Ti(ThermalZone_SouthBedroom)°C	AirChange..."></textarea>
+      <button class="btn-export" id="applyPasteBtn" style="margin-top:0;">LOAD DATA</button>
     </div>
   </div>
 
@@ -917,8 +973,8 @@
       }
     };
 
-    const MONTH_NAMES = ["JAN", "FEB", "MAR", "APR", "MAJ", "JUN", "JUL", "AUG", "SEP", "OKT", "NOV", "DEC"];
-    const MONTH_FULL = ["Januar", "Februar", "Marts", "April", "Maj", "Juni", "Juli", "August", "September", "Oktober", "November", "December"];
+    const MONTH_NAMES = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+    const MONTH_FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
     const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
     /*************************************************************************
@@ -971,6 +1027,10 @@
       highlightOverheat: true,
       cloudColorBy: "temp",
       pulsePeriod: "summer",
+      pulseDay: 185,
+      pulseHighlightUnocc: true,
+      pulseShowExtWheel: true,
+      pulseWeekdaysOnly: false,
       adaptivePeriod: "active",
       showOptimum: true,
       showCat1: true,
@@ -985,9 +1045,9 @@
       showSun: true,
       showWind: false,
       bookmarks: [
-        { scope: "day", index: 185, label: "Dag: 4. Juli (Dag 185)" },
-        { scope: "week", index: 32, label: "Uge 32 (Hedebølge)" },
-        { scope: "month", index: 7, label: "Måned: Juli" }
+        { scope: "day", index: 185, label: "Day: 4 Jul (Day 185)" },
+        { scope: "week", index: 32, label: "Week 32 (Heatwave)" },
+        { scope: "month", index: 7, label: "Month: July" }
       ],
       theme: "nordic"
     };
@@ -1165,7 +1225,7 @@
       const optTop = document.getElementById("optTopMetric");
       if (optTop) {
         optTop.disabled = true;
-        optTop.textContent = "Top (Operativ temp. °C — ikke i fil)";
+        optTop.textContent = "Top (Operative temp. °C — not in file)";
       }
     }
 
@@ -1259,12 +1319,12 @@
       } else {
         extIdx = 7;
         windIdx = 8;
-        Object.assign(ensureZone("Ukendt_Zone"), { tiIdx: 4, topIdx: -1, airIdx: 5, sunIdx: 6, timeanIdx: 9 });
+        Object.assign(ensureZone("Unknown_Zone"), { tiIdx: 4, topIdx: -1, airIdx: 5, sunIdx: 6, timeanIdx: 9 });
       }
 
       let zoneEntries = Object.entries(zoneColsMap).filter(([, zc]) => zc.tiIdx >= 0 || zc.topIdx >= 0 || zc.timeanIdx >= 0);
       if (zoneEntries.length === 0) {
-        zoneEntries = [["Ukendt_Zone", { ...fallbackCols }]];
+        zoneEntries = [["Unknown_Zone", { ...fallbackCols }]];
       } else if (zoneEntries.length === 1) {
         const zc = zoneEntries[0][1];
         if (zc.tiIdx === -1) zc.tiIdx = fallbackCols.tiIdx;
@@ -1290,7 +1350,7 @@
       const metricSel = document.getElementById("tempMetricSelect");
       if (optTop) {
         optTop.disabled = !entry.hasTop;
-        optTop.textContent = entry.hasTop ? "Top (Operativ temp. °C)" : "Top (Operativ temp. °C — ikke i fil)";
+        optTop.textContent = entry.hasTop ? "Top (Operative temp. °C)" : "Top (Operative temp. °C — not in file)";
       }
       if (entry.hasTop && preferTopOnInit) {
         state.tempMetric = "top";
@@ -1306,8 +1366,9 @@
       if (sel && Object.keys(state.zonesData).length > 1) {
         sel.value = zoneName;
       }
-      document.getElementById("rowCountDisplay").textContent = `${entry.rows.length.toLocaleString('da-DK')} timer`;
+      document.getElementById("rowCountDisplay").textContent = `${entry.rows.length.toLocaleString('en-US')} hrs`;
       populateInspectorDropdown();
+      populatePulseDayDropdown();
       updateAll();
     }
 
@@ -1339,7 +1400,7 @@
       const cleanedText = String(rawText || "").replace(/^\uFEFF/, "");
       const lines = cleanedText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       if (lines.length < 2) {
-        alert("Filen ser ud til at være tom eller ugyldig.");
+        alert("The file appears to be empty or invalid.");
         return;
       }
 
@@ -1385,7 +1446,7 @@
       }
 
       if (rawRecords.length === 0) {
-        alert("Kunne ikke finde gyldige datarækker i filen.");
+        alert("No valid data rows could be found in the file.");
         return;
       }
 
@@ -1444,7 +1505,7 @@
       const nVars = view.getUint16(9, true);
       const dataStart = hdrStart + nVars * 72;
       if (nVars <= 0 || dataStart >= bytes.length) {
-        alert("Ugyldig eller tom BSim .g97-fil.");
+        alert("Invalid or empty BSim .g97 file.");
         return;
       }
 
@@ -1467,7 +1528,7 @@
       const dayBytes = nVars * 24 * 4;
       const nDays = Math.floor((bytes.length - dataStart) / dayBytes);
       if (nDays <= 0) {
-        alert("Kunne ikke finde timedata i .g97-filen.");
+        alert("No hourly data could be found in the .g97 file.");
         return;
       }
 
@@ -1620,7 +1681,19 @@
     }
 
     function formatDK(num, dec = 1) {
-      return Number(num).toFixed(dec).replace('.', ',');
+      return Number(num).toFixed(dec);
+    }
+
+    function formatShortDate(day, month) {
+      const mName = MONTH_NAMES[(month || 1) - 1] || "";
+      return `${day} ${mName.charAt(0) + mName.slice(1).toLowerCase()}`;
+    }
+
+    function isHourInOccupancyWindow(hour) {
+      const s = state.occStart;
+      const e = state.occEnd;
+      if (s <= e) return hour >= s && hour <= e;
+      return hour >= s || hour <= e;
     }
 
     /*************************************************************************
@@ -1647,20 +1720,20 @@
         if (r.air > maxAir) maxAir = r.air;
       }
 
-      document.getElementById("kpiLabel1").textContent = `Timer > ${formatDK(state.limit1, 1)} °C (≤ ${state.maxHours1}t)`;
-      document.getElementById("kpiVal1").textContent = `${hLim1} t`;
+      document.getElementById("kpiLabel1").textContent = `Hours > ${formatDK(state.limit1, 1)} °C (≤ ${state.maxHours1}h)`;
+      document.getElementById("kpiVal1").textContent = `${hLim1} h`;
       const b1 = document.getElementById("badge1");
-      b1.textContent = hLim1 <= state.maxHours1 ? "GODKENDT" : "OVERSKREDET";
+      b1.textContent = hLim1 <= state.maxHours1 ? "PASS" : "EXCEEDED";
       b1.className = `badge-status ${hLim1 <= state.maxHours1 ? "badge-ok" : "badge-crit"}`;
 
-      document.getElementById("kpiLabel2").textContent = `Timer > ${formatDK(state.limit2, 1)} °C (≤ ${state.maxHours2}t)`;
-      document.getElementById("kpiVal2").textContent = `${hLim2} t`;
+      document.getElementById("kpiLabel2").textContent = `Hours > ${formatDK(state.limit2, 1)} °C (≤ ${state.maxHours2}h)`;
+      document.getElementById("kpiVal2").textContent = `${hLim2} h`;
       const b2 = document.getElementById("badge2");
-      b2.textContent = hLim2 <= state.maxHours2 ? "GODKENDT" : "OVERSKREDET";
+      b2.textContent = hLim2 <= state.maxHours2 ? "PASS" : "EXCEEDED";
       b2.className = `badge-status ${hLim2 <= state.maxHours2 ? "badge-ok" : "badge-crit"}`;
 
       document.getElementById("kpiMaxTemp").textContent = maxTRow
-        ? `${formatDK(maxT, 2)} °C (${maxTRow.day}/${maxTRow.month})`
+        ? `${formatDK(maxT, 2)} °C (${formatShortDate(maxTRow.day, maxTRow.month)})`
         : "—";
       document.getElementById("kpiMaxAir").textContent = `${formatDK(maxAir, 2)} h⁻¹`;
 
@@ -1707,7 +1780,7 @@
     function buildBoardHeader(title, subtitle, kpis, t) {
       return `
         <g transform="translate(50, 32)">
-          <text x="0" y="0" fill="${t.accent}" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="600" letter-spacing="1.5">BSIM TERMISK SIMULERING // ZONE: ${escapeXml(state.zoneName.toUpperCase())}</text>
+          <text x="0" y="0" fill="${t.accent}" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="600" letter-spacing="1.5">BSIM THERMAL SIMULATION // ZONE: ${escapeXml(state.zoneName.toUpperCase())}</text>
           <text x="0" y="24" fill="${t.text}" font-family="'Inter', sans-serif" font-size="20" font-weight="600" letter-spacing="-0.4">${title}</text>
           <text x="0" y="42" fill="${t.muted}" font-family="'Inter', sans-serif" font-size="11.5">${subtitle}</text>
           <line x1="0" y1="56" x2="1100" y2="56" stroke="${t.grid}" stroke-width="1"/>
@@ -1771,7 +1844,7 @@
       let hourLabels = "";
       for (let h = 1; h <= 24; h += 2) {
         const y = +(plotY + (h - 0.5) * cellH + 3.5).toFixed(1);
-        hourLabels += `<text x="${plotX - 10}" y="${y}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5">KL. ${String(h).padStart(2, '0')}</text>`;
+        hourLabels += `<text x="${plotX - 10}" y="${y}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5">${String(h).padStart(2, '0')}:00</text>`;
       }
 
       const barAreaY = plotY + plotH + 45;
@@ -1791,7 +1864,7 @@
           <rect x="${x}" y="${+(barAreaY + barAreaH - h1).toFixed(1)}" width="${w}" height="${+h1.toFixed(1)}" fill="${t.ramp[5]}" rx="2"/>
           <rect x="${x}" y="${+(barAreaY + barAreaH - h2).toFixed(1)}" width="${w}" height="${+h2.toFixed(1)}" fill="${t.ramp[6]}" rx="2"/>
           <text x="${cx}" y="${barAreaY + barAreaH + 14}" text-anchor="middle" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="600">${MONTH_NAMES[m]}</text>
-          <text x="${cx}" y="${barAreaY + barAreaH + 27}" text-anchor="middle" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5">${monthlyOver1[m]}t / ${monthlyOver2[m]}t</text>
+          <text x="${cx}" y="${barAreaY + barAreaH + 27}" text-anchor="middle" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5">${monthlyOver1[m]}h / ${monthlyOver2[m]}h</text>
         `;
         cumD += daysInMonth[m];
       }
@@ -1808,8 +1881,8 @@
         <svg id="exportedSvg" class="main-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
           <rect width="${W}" height="${H}" fill="${t.bg}"/>
           ${buildBoardHeader(
-            `01 // THE THERMAL TAPESTRY — 24×${daysInYear} ÅRS-HEATMAP`,
-            `Timebaseret temperaturfordeling hen over ${state.data.length === daysInYear * 24 ? `årets ${state.data.length.toLocaleString('da-DK')}` : state.data.length.toLocaleString('da-DK')} timer (Grænser: > ${formatDK(state.limit1,1)} °C: ${kpis.hLim1}t  |  > ${formatDK(state.limit2,1)} °C: ${kpis.hLim2}t)`,
+            `01 // THE THERMAL TAPESTRY — 24×${daysInYear} ANNUAL HEATMAP`,
+            `Hourly indoor temperature distribution across ${state.data.length === daysInYear * 24 ? `all ${state.data.length.toLocaleString('en-US')}` : state.data.length.toLocaleString('en-US')} hours (Thresholds: > ${formatDK(state.limit1,1)} °C: ${kpis.hLim1}h  |  > ${formatDK(state.limit2,1)} °C: ${kpis.hLim2}h)`,
             kpis, t
           )}
           <g>
@@ -1821,16 +1894,16 @@
             <rect x="${plotX}" y="${plotY}" width="${plotW}" height="${plotH}" fill="none" stroke="${t.text}" stroke-width="0.75"/>
           </g>
           <g>
-            <text x="${plotX}" y="${barAreaY - 10}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="600">MÅNEDLIG OVEROPHEDNING I BRUGSTID PR. MÅNED (TIMER &gt; ${formatDK(state.limit1,1)}°C / &gt; ${formatDK(state.limit2,1)}°C)</text>
-            <text x="${plotX - 10}" y="${barAreaY + 8}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9">${maxM1}t</text>
-            <text x="${plotX - 10}" y="${barAreaY + barAreaH}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9">0t</text>
+            <text x="${plotX}" y="${barAreaY - 10}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="600">MONTHLY OVERHEATING DURING OCCUPANCY (HOURS &gt; ${formatDK(state.limit1,1)}°C / &gt; ${formatDK(state.limit2,1)}°C)</text>
+            <text x="${plotX - 10}" y="${barAreaY + 8}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9">${maxM1}h</text>
+            <text x="${plotX - 10}" y="${barAreaY + barAreaH}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9">0h</text>
             ${monthBars}
           </g>
           <g>
             <text x="${plotX}" y="${barAreaY + barAreaH + 58}" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5">
-              PEAK: ${ kpis.maxTRow ? `${formatDK(kpis.maxT, 2)} °C (d. ${kpis.maxTRow.day}/${kpis.maxTRow.month} kl. ${kpis.maxTRow.hour}:00)` : '' }  //  TEMA: ${t.name.toUpperCase()}
+              PEAK: ${ kpis.maxTRow ? `${formatDK(kpis.maxT, 2)} °C (${formatShortDate(kpis.maxTRow.day, kpis.maxTRow.month)} at ${String(kpis.maxTRow.hour).padStart(2,'0')}:00)` : '' }  //  THEME: ${t.name.toUpperCase()}
             </text>
-            <text x="${plotX + 600}" y="${barAreaY + barAreaH + 57}" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="600">SKALA (°C):</text>
+            <text x="${plotX + 600}" y="${barAreaY + barAreaH + 57}" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="600">SCALE (°C):</text>
             ${legendItems}
           </g>
         </svg>
@@ -1838,7 +1911,7 @@
     }
 
     /*************************************************************************
-     * 10. VISUALIZATION 2: DYNAMISK KOMFORT-SKY (HIGH-CONTRAST DOTS)
+     * 10. VISUALIZATION 2: DYNAMIC COMFORT CLOUD (HIGH-CONTRAST DOTS)
      *************************************************************************/
     function renderCloudSVG(kpis, t) {
       const W = 1200, H = 720;
@@ -1849,7 +1922,7 @@
         return `
           <svg id="exportedSvg" class="main-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
             <rect width="${W}" height="${H}" fill="${t.bg}"/>
-            ${buildBoardHeader("02 // DYNAMISK KOMFORT-SKY & VARIGHEDSKURVE", "Ingen data indlæst", kpis, t)}
+            ${buildBoardHeader("02 // DYNAMIC COMFORT CLOUD & DURATION CURVE", "No data loaded", kpis, t)}
           </svg>
         `;
       }
@@ -1948,7 +2021,7 @@
         const hrs = hasOcc ? Math.round((pct / 100) * totalOcc) : 0;
         durGrid += `
           <line x1="${x}" y1="${dY}" x2="${x}" y2="${dY + dH}" stroke="${t.grid}" stroke-width="0.6" stroke-dasharray="3,3"/>
-          <text x="${x}" y="${dY + dH + 18}" text-anchor="middle" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5">${hrs}t (${pct}%)</text>
+          <text x="${x}" y="${dY + dH + 18}" text-anchor="middle" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5">${hrs}h (${pct}%)</text>
         `;
       });
 
@@ -1956,12 +2029,12 @@
         <svg id="exportedSvg" class="main-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
           <rect width="${W}" height="${H}" fill="${t.bg}"/>
           ${buildBoardHeader(
-            "02 // DYNAMISK KOMFORT-SKY & VARIGHEDSKURVE",
-            `Korrelation mellem udetemperatur og indetemperatur samt varighedskurve (Grænser: ${formatDK(state.limit1,1)} °C / ${formatDK(state.limit2,1)} °C)`,
+            "02 // DYNAMIC COMFORT CLOUD & DURATION CURVE",
+            `Correlation between outdoor and indoor temperature alongside cumulative duration curve (Limits: ${formatDK(state.limit1,1)} °C / ${formatDK(state.limit2,1)} °C)`,
             kpis, t
           )}
           <g>
-            <text x="${cX}" y="${cY - 12}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">A // KOMFORT-SKY (UDETEMP. VS. INDETEMP.)</text>
+            <text x="${cX}" y="${cY - 12}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">A // COMFORT CLOUD (OUTDOOR VS. INDOOR TEMP.)</text>
             <rect x="${cX}" y="${cY}" width="${cW}" height="${cH}" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
             <rect x="${cX}" y="${yLim1}" width="${cW}" height="${Math.max(0, y20 - yLim1).toFixed(1)}" fill="${t.ok}" fill-opacity="0.06"/>
             <rect x="${cX}" y="${yLim2}" width="${cW}" height="${Math.max(0, yLim1 - yLim2).toFixed(1)}" fill="${t.accent}" fill-opacity="0.09"/>
@@ -1970,14 +2043,14 @@
             <line x1="${cX}" y1="${yLim1}" x2="${cX + cW}" y2="${yLim1}" stroke="${t.accent}" stroke-width="1.3" stroke-dasharray="5,3"/>
             <line x1="${cX}" y1="${yLim2}" x2="${cX + cW}" y2="${yLim2}" stroke="${t.ramp[6]}" stroke-width="1.4" stroke-dasharray="4,3"/>
             ${dotsSvg}
-            ${(yLim2 - cY >= 16) ? `<text x="${cX + 12}" y="${yLim2 - 7}" fill="${t.ramp[6]}" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="600">OVER GRÆNSE 2 (&gt; ${formatDK(state.limit2,1)}°C)</text>` : ''}
-            ${(yLim1 - yLim2 >= 12) ? `<text x="${cX + 12}" y="${yLim1 - 6}" fill="${t.accent}" font-family="'JetBrains Mono', monospace" font-size="8.5">TOLERANCEFELT (${formatDK(state.limit1,1)}–${formatDK(state.limit2,1)}°C)</text>` : ''}
-            ${(y20 - yLim1 >= 16) ? `<text x="${cX + 12}" y="${y20 - 10}" fill="${t.ok}" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="600">KOMFORTZONE (20–${formatDK(state.limit1,1)}°C)</text>` : ''}
+            ${(yLim2 - cY >= 16) ? `<text x="${cX + 12}" y="${yLim2 - 7}" fill="${t.ramp[6]}" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="600">ABOVE LIMIT 2 (&gt; ${formatDK(state.limit2,1)}°C)</text>` : ''}
+            ${(yLim1 - yLim2 >= 12) ? `<text x="${cX + 12}" y="${yLim1 - 6}" fill="${t.accent}" font-family="'JetBrains Mono', monospace" font-size="8.5">TOLERANCE BAND (${formatDK(state.limit1,1)}–${formatDK(state.limit2,1)}°C)</text>` : ''}
+            ${(y20 - yLim1 >= 16) ? `<text x="${cX + 12}" y="${y20 - 10}" fill="${t.ok}" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="600">COMFORT ZONE (20–${formatDK(state.limit1,1)}°C)</text>` : ''}
             <rect x="${cX}" y="${cY}" width="${cW}" height="${cH}" fill="none" stroke="${t.text}" stroke-width="0.8"/>
-            <text x="${cX + cW / 2}" y="${cY + cH + 38}" text-anchor="middle" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="600">UDETEMPERATUR ExtTmp (°C)</text>
+            <text x="${cX + cW / 2}" y="${cY + cH + 38}" text-anchor="middle" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="600">OUTDOOR TEMPERATURE ExtTmp (°C)</text>
           </g>
           <g>
-            <text x="${dX}" y="${dY - 12}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">B // VARIGHEDSKURVE (${hasOcc ? totalOcc : 0} BRUGSTIMER)</text>
+            <text x="${dX}" y="${dY - 12}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">B // DURATION CURVE (${hasOcc ? totalOcc.toLocaleString('en-US') : 0} OCCUPIED HRS)</text>
             <rect x="${dX}" y="${dY}" width="${dW}" height="${dH}" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
             ${durGrid}
             <line x1="${dX}" y1="${yLim1}" x2="${dX + dW}" y2="${yLim1}" stroke="${t.accent}" stroke-width="1.2" stroke-dasharray="5,3"/>
@@ -1988,50 +2061,86 @@
               <circle cx="${+(dX + (kpis.hLim2 / totalOcc) * dW).toFixed(1)}" cy="${yLim2}" r="4.5" fill="${t.ramp[6]}"/>
               <circle cx="${+(dX + (kpis.hLim1 / totalOcc) * dW).toFixed(1)}" cy="${yLim1}" r="4.5" fill="${t.accent}"/>
             ` : `
-              <text x="${dX + dW / 2}" y="${dY + dH / 2}" text-anchor="middle" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="10.5">Ingen timer i valgt brugstid</text>
+              <text x="${dX + dW / 2}" y="${dY + dH / 2}" text-anchor="middle" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="10.5">No hours in selected occupancy schedule</text>
             `}
-            <rect x="${dX + dW - 210}" y="${dY + 16}" width="195" height="62" rx="4" fill="${t.bg}" stroke="${t.grid}"/>
-            <text x="${dX + dW - 198}" y="${dY + 35}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="600">&gt; ${formatDK(state.limit1,1)} °C: ${kpis.hLim1} t (Krav ≤ ${state.maxHours1})</text>
-            <text x="${dX + dW - 198}" y="${dY + 52}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="600">&gt; ${formatDK(state.limit2,1)} °C: ${kpis.hLim2} t (Krav ≤ ${state.maxHours2})</text>
-            <text x="${dX + dW - 198}" y="${dY + 68}" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5">Max: ${kpis.maxTRow ? formatDK(kpis.maxT, 2) + ' °C' : '—'}</text>
+            <rect x="${dX + dW - 212}" y="${dY + 16}" width="198" height="62" rx="4" fill="${t.bg}" stroke="${t.grid}"/>
+            <text x="${dX + dW - 200}" y="${dY + 35}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="600">&gt; ${formatDK(state.limit1,1)} °C: ${kpis.hLim1} h (Max ≤ ${state.maxHours1})</text>
+            <text x="${dX + dW - 200}" y="${dY + 52}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="600">&gt; ${formatDK(state.limit2,1)} °C: ${kpis.hLim2} h (Max ≤ ${state.maxHours2})</text>
+            <text x="${dX + dW - 200}" y="${dY + 68}" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5">Peak: ${kpis.maxTRow ? formatDK(kpis.maxT, 2) + ' °C' : '—'}</text>
             <rect x="${dX}" y="${dY}" width="${dW}" height="${dH}" fill="none" stroke="${t.text}" stroke-width="0.8"/>
-            <text x="${dX + dW / 2}" y="${dY + dH + 38}" text-anchor="middle" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="600">AKKUMULEREDE TIMER I BRUGSTID</text>
+            <text x="${dX + dW / 2}" y="${dY + dH + 38}" text-anchor="middle" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="600">CUMULATIVE OCCUPIED HOURS</text>
           </g>
         </svg>
       `;
     }
 
     /*************************************************************************
-     * 11. VISUALIZATION 3: DØGNETS PULS (24H RADIAL CLOCK & SPLINE PROFILE)
+     * 11. VISUALIZATION 3: DAY WHEEL (24H DIURNAL CYCLE & PASSIVE VENTILATION)
      *************************************************************************/
-    function renderPulseSVG(kpis, t) {
-      const W = 1200, H = 720;
-      let subset = state.data;
-      let periodLabel = "SOMMERMÅNEDER (JUNI – AUGUST)";
+    function polarToXY(cx, cy, r, angleRad) {
+      return { x: cx + Math.cos(angleRad) * r, y: cy + Math.sin(angleRad) * r };
+    }
 
-      if (state.pulsePeriod === "summer") subset = state.data.filter(r => r.month >= 6 && r.month <= 8);
-      else if (state.pulsePeriod === "july") { subset = state.data.filter(r => r.month === 7); periodLabel = "HØJSOMMER (JULI MÅNED)"; }
-      else if (state.pulsePeriod === "August") { subset = state.data.filter(r => r.month === 8); periodLabel = "SENSOMMER (AUGUST MÅNED)"; }
-      else if (state.pulsePeriod === "peakday") {
+    function describeAnnularSector(cx, cy, rIn, rOut, startAngle, endAngle) {
+      const p1 = polarToXY(cx, cy, rOut, startAngle);
+      const p2 = polarToXY(cx, cy, rOut, endAngle);
+      const p3 = polarToXY(cx, cy, rIn, endAngle);
+      const p4 = polarToXY(cx, cy, rIn, startAngle);
+      const largeArc = (endAngle - startAngle) > Math.PI ? 1 : 0;
+      return `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} A ${rOut.toFixed(2)} ${rOut.toFixed(2)} 0 ${largeArc} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)} L ${p3.x.toFixed(2)} ${p3.y.toFixed(2)} A ${rIn.toFixed(2)} ${rIn.toFixed(2)} 0 ${largeArc} 0 ${p4.x.toFixed(2)} ${p4.y.toFixed(2)} Z`;
+    }
+
+    function renderPulseSVG(kpis, t) {
+      const W = 1200, H = 760;
+      let subset = state.data;
+      let periodLabel = "SUMMER (JUN – AUG)";
+      let isSingleDay = false;
+
+      if (state.pulsePeriod === "summer") {
+        subset = state.data.filter(r => r.month >= 6 && r.month <= 8);
+      } else if (state.pulsePeriod === "july") {
+        subset = state.data.filter(r => r.month === 7);
+        periodLabel = "PEAK SUMMER (JULY)";
+      } else if (state.pulsePeriod === "august" || state.pulsePeriod === "August") {
+        subset = state.data.filter(r => r.month === 8);
+        periodLabel = "LATE SUMMER (AUGUST)";
+      } else if (state.pulsePeriod === "peakday") {
         const pkDoy = kpis.maxTRow ? kpis.maxTRow.doy : (state.data[0]?.doy || 185);
         subset = state.data.filter(r => r.doy === pkDoy);
-        periodLabel = kpis.maxTRow ? `VARMESTE DØGN (D. ${kpis.maxTRow.day}/${kpis.maxTRow.month})` : "VARMESTE DØGN";
-      } else if (state.pulsePeriod === "spring") { subset = state.data.filter(r => r.month >= 3 && r.month <= 5); periodLabel = "FORÅR (MARTS – MAJ)"; }
-      else if (state.pulsePeriod === "winter") { subset = state.data.filter(r => r.month === 12 || r.month <= 2); periodLabel = "VINTER (DECEMBER – FEBRUAR)"; }
-      else periodLabel = "HELE ÅRET (ÅRSGENNEMSNIT)";
+        periodLabel = kpis.maxTRow ? `HOTTEST DAY (${formatShortDate(kpis.maxTRow.day, kpis.maxTRow.month).toUpperCase()})` : "HOTTEST DAY";
+        isSingleDay = true;
+      } else if (state.pulsePeriod === "day") {
+        subset = state.data.filter(r => r.doy === state.pulseDay);
+        const r0 = subset[0];
+        periodLabel = r0 ? `SINGLE DAY — ${formatShortDate(r0.day, r0.month).toUpperCase()} (DAY #${r0.doy})` : `SINGLE DAY (#${state.pulseDay})`;
+        isSingleDay = true;
+      } else if (state.pulsePeriod === "spring") {
+        subset = state.data.filter(r => r.month >= 3 && r.month <= 5);
+        periodLabel = "SPRING (MAR – MAY)";
+      } else if (state.pulsePeriod === "winter") {
+        subset = state.data.filter(r => r.month === 12 || r.month <= 2);
+        periodLabel = "WINTER (DEC – FEB)";
+      } else {
+        periodLabel = "FULL YEAR (ANNUAL AVERAGE)";
+      }
+
+      if (state.pulseWeekdaysOnly && !isSingleDay) {
+        subset = subset.filter(r => r.dow <= 5);
+        periodLabel += " · WEEKDAYS";
+      }
 
       if (subset.length === 0) {
         return `
           <svg id="exportedSvg" class="main-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
             <rect width="${W}" height="${H}" fill="${t.bg}"/>
             ${buildBoardHeader(
-              `03 // DØGNETS PULS — ${periodLabel}`,
-              "Cirkulær 24-timers døgnrytme og faseforskydning mellem solindfald, luftskifte (natkøling) og temperatur",
+              `03 // DAY WHEEL — ${periodLabel}`,
+              "24-hour diurnal cycle comparing occupancy, passive ventilation, solar gain, and thermal response",
               kpis, t
             )}
-            <rect x="65" y="140" width="1075" height="470" rx="6" fill="${t.cardBg}" stroke="${t.grid}"/>
-            <text x="602" y="370" text-anchor="middle" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600">Ingen data i filen for ${periodLabel}</text>
-            <text x="602" y="394" text-anchor="middle" fill="${t.muted}" font-family="'Inter', sans-serif" font-size="11.5">Vælg en anden analyseperiode (f.eks. "Varmeste døgn" eller "Hele året") i sidepanelet.</text>
+            <rect x="50" y="135" width="1100" height="500" rx="6" fill="${t.cardBg}" stroke="${t.grid}"/>
+            <text x="600" y="375" text-anchor="middle" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600">No data in file for ${periodLabel}</text>
+            <text x="600" y="399" text-anchor="middle" fill="${t.muted}" font-family="'Inter', sans-serif" font-size="11.5">Choose another analysis period (e.g. "Hottest Day" or "Full Year") above or in the sidebar.</text>
           </svg>
         `;
       }
@@ -2057,6 +2166,7 @@
       const prof = hourly.map(h => ({
         hour: h.hour,
         count: h.count,
+        occupied: isHourInOccupancyWindow(h.hour),
         ti: h.count ? h.tiSum / h.count : 0,
         tiMin: h.count ? h.tiMin : 0,
         tiMax: h.count ? h.tiMax : 0,
@@ -2065,189 +2175,468 @@
         sun: h.count ? h.sunSum / h.count : 0
       }));
       const activeProf = prof.filter(p => p.count > 0);
+      const occProf = activeProf.filter(p => p.occupied);
+      const unoccProf = activeProf.filter(p => !p.occupied);
+      const hasUnoccSplit = occProf.length > 0 && unoccProf.length > 0;
+      const showUnoccHighlight = hasUnoccSplit && state.pulseHighlightUnocc;
 
-      const cx = 295, cy = 385, rOuter = 205, rInner = 62;
-      let clockGrid = "";
+      const avgOf = (arr, fn) => arr.length ? arr.reduce((s, x) => s + fn(x), 0) / arr.length : 0;
+      const sumOf = (arr, fn) => arr.reduce((s, x) => s + fn(x), 0);
+
+      const allAirAvg = avgOf(activeProf, p => p.air);
+      const allAirSum = sumOf(activeProf, p => p.air);
+      const occAirAvg = avgOf(occProf, p => p.air);
+      const unoccAirAvg = avgOf(unoccProf, p => p.air);
+      const unoccAirSum = sumOf(unoccProf, p => p.air);
+      const unoccAirShare = allAirSum > 0 ? Math.round((unoccAirSum / allAirSum) * 100) : 0;
+      const maxOccAir = occProf.length ? Math.max(...occProf.map(p => p.air)) : 0;
+      const maxUnoccAir = unoccProf.length ? Math.max(...unoccProf.map(p => p.air)) : 0;
+      const peakAirHour = activeProf.reduce((best, p) => (p.air > best.air ? p : best), activeProf[0]);
+      const peakSunHour = activeProf.reduce((best, p) => (p.sun > best.sun ? p : best), activeProf[0]);
+
+      const allTiAvg = avgOf(activeProf, p => p.ti);
+      const allExtAvg = avgOf(activeProf, p => p.ext);
+      const minTiAvg = Math.min(...activeProf.map(p => p.ti));
+      const maxTiAvg = Math.max(...activeProf.map(p => p.ti));
+      const diurnalSwing = maxTiAvg - minTiAvg;
+      const maxTiOcc = occProf.length ? Math.max(...occProf.map(p => p.tiMax)) : Math.max(...activeProf.map(p => p.tiMax));
+
+      const occWindowLabel = `${String(state.occStart).padStart(2, '0')}:00–${String(state.occEnd).padStart(2, '0')}:00`;
+      const subtitleText = hasUnoccSplit
+        ? `24-hour diurnal cycle comparing occupied (${occWindowLabel}) vs. unoccupied passive ventilation, indoor temperature, and solar gain`
+        : "24-hour diurnal cycle showing indoor temperature, outdoor temperature, ventilation rate (ACH), and solar gain";
+
+      // =========================================================================
+      // PANEL A: 24H CONCENTRIC DIURNAL WHEEL (LEFT)
+      // Inner track (r 54..132): Temperature (°C)
+      // Outer track (r 138..196): Outward Passive Ventilation Wedges (h⁻¹)
+      // Rim (r 202..209): Occupancy / Unoccupied Ring
+      // =========================================================================
+      const cx = 292, cy = 384;
+      const rHub = 50;
+      const rTempIn = 56, rTempOut = 132;
+      const rDivider = 137;
+      const rVentIn = 141, rVentOut = 196;
+      const rOccIn = 202, rOccOut = 209;
+      const rHourLbl = 223;
+
       const minTiP = Math.min(...activeProf.map(p => p.tiMin));
       const maxTiP = Math.max(...activeProf.map(p => p.tiMax));
-      const rTempMin = Math.min(18, Math.floor(minTiP - 1));
+      const minExtP = Math.min(...activeProf.map(p => p.ext));
+      const rTempMin = state.pulseShowExtWheel
+        ? Math.max(Math.min(16, Math.floor(minTiP - 2)), Math.min(14, Math.floor(minExtP)))
+        : Math.min(18, Math.floor(minTiP - 1));
       const rTempMax = Math.max(29, Math.ceil(state.limit2 + 1), Math.ceil(maxTiP + 1));
-      const mapRad = (val) => rInner + ((Math.max(rTempMin, Math.min(rTempMax, val)) - rTempMin) / Math.max(1, rTempMax - rTempMin)) * (rOuter - rInner);
+      const mapTempRad = (val) => rTempIn + ((Math.max(rTempMin, Math.min(rTempMax, val)) - rTempMin) / Math.max(1, rTempMax - rTempMin)) * (rTempOut - rTempIn);
 
-      let tempRings;
-      if (rTempMin === 18 && rTempMax === 29) {
-        tempRings = [20, 22, 24, state.limit1, state.limit2];
-      } else {
-        const ringStep = (rTempMax - rTempMin) > 22 ? 5 : 3;
-        tempRings = [];
-        for (let tv = Math.ceil((rTempMin + 2) / ringStep) * ringStep; tv <= rTempMax - 1; tv += ringStep) {
-          if (Math.abs(tv - state.limit1) >= 1.2 && Math.abs(tv - state.limit2) >= 1.2) {
-            tempRings.push(tv);
-          }
+      const maxAirProf = Math.max(1.0, ...activeProf.map(p => p.air));
+      const airScaleMax = maxAirProf <= 2 ? 2 : (maxAirProf <= 5 ? Math.ceil(maxAirProf) : Math.ceil(maxAirProf / 2) * 2);
+      const mapVentRad = (air) => rVentIn + (Math.max(0, Math.min(airScaleMax, air)) / airScaleMax) * (rVentOut - rVentIn);
+
+      const hourStartAngle = (h) => ((h - 1) / 24) * 2 * Math.PI - Math.PI / 2;
+      const hourEndAngle = (h) => (h / 24) * 2 * Math.PI - Math.PI / 2;
+      const hourMidAngle = (h) => ((h - 0.5) / 24) * 2 * Math.PI - Math.PI / 2;
+
+      // Background wash for unoccupied hours across both tracks
+      let unoccWedgesSvg = "";
+      let occRimSvg = "";
+      let ventWedgesSvg = "";
+      let wheelHitsSvg = "";
+      const wedgeGap = 0.022;
+
+      prof.forEach(p => {
+        const a0 = hourStartAngle(p.hour);
+        const a1 = hourEndAngle(p.hour);
+
+        if (showUnoccHighlight && !p.occupied) {
+          unoccWedgesSvg += `<path d="${describeAnnularSector(cx, cy, rTempIn, rVentOut, a0, a1)}" fill="${t.air}" fill-opacity="0.09"/>`;
         }
-        tempRings.push(state.limit1, state.limit2);
-        tempRings.sort((a, b) => a - b);
+
+        const rimFill = p.occupied ? t.text : t.air;
+        const rimOp = p.occupied ? (showUnoccHighlight ? 0.82 : 0.45) : 0.45;
+        occRimSvg += `<path d="${describeAnnularSector(cx, cy, rOccIn, rOccOut, a0 + 0.012, a1 - 0.012)}" fill="${rimFill}" fill-opacity="${rimOp}"/>`;
+
+        if (p.count && p.air > 0.01) {
+          const rBar = Math.max(rVentIn + 2.5, mapVentRad(p.air));
+          const isUnoccBar = showUnoccHighlight && !p.occupied;
+          const fillOp = showUnoccHighlight ? (isUnoccBar ? 0.88 : 0.24) : 0.72;
+          const strokeOp = showUnoccHighlight ? (isUnoccBar ? 0.95 : 0.55) : 0.85;
+          ventWedgesSvg += `<path d="${describeAnnularSector(cx, cy, rVentIn, rBar, a0 + wedgeGap, a1 - wedgeGap)}" fill="${t.air}" fill-opacity="${fillOp}" stroke="${t.air}" stroke-opacity="${strokeOp}" stroke-width="0.8"/>`;
+        }
+
+        if (p.count) {
+          const occText = hasUnoccSplit ? (p.occupied ? "Occupied" : "Unoccupied") : "Occupied";
+          const rangeText = isSingleDay ? "" : `min ${formatDK(p.tiMin, 1)}–max ${formatDK(p.tiMax, 1)} °C`;
+          wheelHitsSvg += `<path class="hm-cell" d="${describeAnnularSector(cx, cy, rTempIn, rOccOut, a0, a1)}" fill="transparent" data-h="${p.hour}" data-ti="${p.ti}" data-ext="${p.ext}" data-air="${p.air}" data-sun="${p.sun}" data-occ="${occText}" data-range="${rangeText}"/>`;
+        }
+      });
+
+      // Radial clock spokes & hour labels
+      let clockSpokesSvg = "";
+      for (let h = 0; h < 24; h++) {
+        const angle = (h / 24) * 2 * Math.PI - Math.PI / 2;
+        const pIn = polarToXY(cx, cy, rTempIn, angle);
+        const pOut = polarToXY(cx, cy, rVentOut, angle);
+        const pLbl = polarToXY(cx, cy, rHourLbl, angle);
+        const isCardinal = h % 6 === 0;
+        clockSpokesSvg += `<line x1="${pIn.x.toFixed(1)}" y1="${pIn.y.toFixed(1)}" x2="${pOut.x.toFixed(1)}" y2="${pOut.y.toFixed(1)}" stroke="${t.grid}" stroke-width="${isCardinal ? 1.05 : 0.45}" opacity="${isCardinal ? 0.95 : 0.65}"/>`;
+        if (h % 2 === 0) {
+          const dispH = String(h).padStart(2, '0');
+          clockSpokesSvg += `<text x="${pLbl.x.toFixed(1)}" y="${(pLbl.y + 3.5).toFixed(1)}" text-anchor="middle" fill="${isCardinal ? t.text : t.muted}" font-family="'JetBrains Mono', monospace" font-size="${isCardinal ? 10 : 8.5}" font-weight="${isCardinal ? '700' : '500'}">${dispH}</text>`;
+        }
       }
 
-      tempRings.forEach(tempRing => {
-        if (tempRing < rTempMin || tempRing > rTempMax) return;
-        const rad = +mapRad(tempRing).toFixed(1);
-        const isCrit = tempRing >= state.limit1;
-        clockGrid += `
-          <circle cx="${cx}" cy="${cy}" r="${rad}" fill="none" stroke="${isCrit ? t.accent : t.grid}" stroke-width="${isCrit ? 1.1 : 0.7}" stroke-dasharray="${isCrit ? '4,3' : 'none'}"/>
-          <text x="${cx + 4}" y="${cy - rad + 10}" fill="${isCrit ? t.accent : t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="${isCrit ? '600' : '400'}">${formatDK(tempRing,1)}°C</text>
+      // Temperature concentric reference rings (enforce minimum 14px radial separation)
+      let tempRingsSvg = "";
+      const keptRings = [];
+      if (state.limit1 > rTempMin + 0.8 && state.limit1 < rTempMax - 0.4) {
+        keptRings.push({ val: state.limit1, isLim: true });
+      }
+      const tempRingStep = (rTempMax - rTempMin) > 18 ? 5 : 4;
+      for (let tv = Math.ceil((rTempMin + 1.5) / tempRingStep) * tempRingStep; tv < rTempMax - 0.8; tv += tempRingStep) {
+        const rad = mapTempRad(tv);
+        if (keptRings.every(k => Math.abs(mapTempRad(k.val) - rad) >= 15)) {
+          keptRings.push({ val: tv, isLim: false });
+        }
+      }
+      keptRings.sort((a, b) => a.val - b.val).forEach(ring => {
+        const rad = mapTempRad(ring.val);
+        tempRingsSvg += `
+          <circle cx="${cx}" cy="${cy}" r="${rad.toFixed(1)}" fill="none" stroke="${ring.isLim ? t.accent : t.grid}" stroke-width="${ring.isLim ? 1.15 : 0.65}" stroke-dasharray="${ring.isLim ? '4,3' : '2,3'}"/>
+          <text x="${cx + 4}" y="${(cy - rad + 9).toFixed(1)}" fill="${ring.isLim ? t.accent : t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="${ring.isLim ? '700' : '500'}" style="paint-order:stroke; stroke:${t.cardBg}; stroke-width:3px; stroke-linejoin:round;">${formatDK(ring.val, ring.isLim ? 1 : 0)}°</text>
         `;
       });
 
-      for (let h = 0; h < 24; h++) {
-        const angle = ((h / 24) * 2 * Math.PI) - Math.PI / 2;
-        const x1 = cx + Math.cos(angle) * rInner, y1 = cy + Math.sin(angle) * rInner;
-        const x2 = cx + Math.cos(angle) * rOuter, y2 = cy + Math.sin(angle) * rOuter;
-        const xl = cx + Math.cos(angle) * (rOuter + 18), yl = cy + Math.sin(angle) * (rOuter + 18);
-        clockGrid += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${t.grid}" stroke-width="${h % 6 === 0 ? 1.1 : 0.5}"/>`;
-        if (h % 2 === 0) {
-          const dispH = h === 0 ? "24" : String(h).padStart(2, '0');
-          clockGrid += `<text x="${xl.toFixed(1)}" y="${(yl + 3).toFixed(1)}" text-anchor="middle" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="${h % 6 === 0 ? '600' : '400'}">${dispH}</text>`;
-        }
+      // Ventilation concentric scale rings (50% and 100%)
+      const rVentMid = mapVentRad(airScaleMax / 2);
+      const ventLblAngle = -Math.PI / 2 + 0.30;
+      const pVentMidLbl = polarToXY(cx, cy, rVentMid - 5, ventLblAngle);
+      const pVentMaxLbl = polarToXY(cx, cy, rVentOut - 7, ventLblAngle);
+      const ventRingsSvg = `
+        <circle cx="${cx}" cy="${cy}" r="${rVentMid.toFixed(1)}" fill="none" stroke="${t.air}" stroke-opacity="0.32" stroke-width="0.7" stroke-dasharray="2,3"/>
+        <circle cx="${cx}" cy="${cy}" r="${rVentOut.toFixed(1)}" fill="none" stroke="${t.air}" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="3,3"/>
+        <text x="${pVentMaxLbl.x.toFixed(1)}" y="${pVentMaxLbl.y.toFixed(1)}" fill="${t.air}" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="600" style="paint-order:stroke; stroke:${t.bg}; stroke-width:3px;">${formatDK(airScaleMax, 0)} h⁻¹</text>
+        <text x="${pVentMidLbl.x.toFixed(1)}" y="${pVentMidLbl.y.toFixed(1)}" fill="${t.air}" fill-opacity="0.85" font-family="'JetBrains Mono', monospace" font-size="7" style="paint-order:stroke; stroke:${t.bg}; stroke-width:2.5px;">${formatDK(airScaleMax / 2, 1)}</text>
+      `;
+
+      // Polar curves for Indoor Temp (avg + min/max band) & Outdoor Temp
+      const tiPolarPts = [], extPolarPts = [], bandOuter = [], bandInner = [];
+      activeProf.forEach(p => {
+        const a = hourMidAngle(p.hour);
+        const pTi = polarToXY(cx, cy, mapTempRad(p.ti), a);
+        const pExt = polarToXY(cx, cy, mapTempRad(p.ext), a);
+        const pMax = polarToXY(cx, cy, mapTempRad(p.tiMax), a);
+        const pMin = polarToXY(cx, cy, mapTempRad(p.tiMin), a);
+        tiPolarPts.push(`${pTi.x.toFixed(1)},${pTi.y.toFixed(1)}`);
+        extPolarPts.push(`${pExt.x.toFixed(1)},${pExt.y.toFixed(1)}`);
+        bandOuter.push(`${pMax.x.toFixed(1)},${pMax.y.toFixed(1)}`);
+        bandInner.unshift(`${pMin.x.toFixed(1)},${pMin.y.toFixed(1)}`);
+      });
+      const bandPoly = (!isSingleDay && bandOuter.length > 2) ? (bandOuter.join(" ") + " " + bandInner.join(" ")) : "";
+
+      // Peak ventilation callout on wheel
+      let peakAirCalloutSvg = "";
+      if (peakAirHour && peakAirHour.air > 0.25) {
+        const pA = hourMidAngle(peakAirHour.hour);
+        const rPeak = Math.min(rVentOut - 6, mapVentRad(peakAirHour.air));
+        const pDot = polarToXY(cx, cy, rPeak, pA);
+        peakAirCalloutSvg = `<circle cx="${pDot.x.toFixed(1)}" cy="${pDot.y.toFixed(1)}" r="2.8" fill="${t.bg}" stroke="${t.air}" stroke-width="1.5"/>`;
       }
 
-      let tiPolarPts = [], maxMinBandOuter = [], maxMinBandInner = [], airBarsSvg = "";
-      prof.forEach((p, idx) => {
-        if (!p.count) return;
-        const angle = (((idx + 1) % 24) / 24) * 2 * Math.PI - Math.PI / 2;
-        tiPolarPts.push(`${(cx + Math.cos(angle) * mapRad(p.ti)).toFixed(1)},${(cy + Math.sin(angle) * mapRad(p.ti)).toFixed(1)}`);
-        maxMinBandOuter.push(`${(cx + Math.cos(angle) * mapRad(p.tiMax)).toFixed(1)},${(cy + Math.sin(angle) * mapRad(p.tiMax)).toFixed(1)}`);
-        maxMinBandInner.unshift(`${(cx + Math.cos(angle) * mapRad(p.tiMin)).toFixed(1)},${(cy + Math.sin(angle) * mapRad(p.tiMin)).toFixed(1)}`);
+      // Center Hub readout
+      const centerHubSvg = showUnoccHighlight ? `
+        <text x="${cx}" y="${cy - 8}" text-anchor="middle" fill="${t.air}" font-family="'JetBrains Mono', monospace" font-size="21" font-weight="700">${unoccAirShare}%</text>
+        <text x="${cx}" y="${cy + 7}" text-anchor="middle" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="600" letter-spacing="0.4">UNOCC. AIRFLOW</text>
+        <text x="${cx}" y="${cy + 20}" text-anchor="middle" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="7.5">${formatDK(unoccAirAvg, 1)} vs ${formatDK(occAirAvg, 1)} h⁻¹</text>
+      ` : `
+        <text x="${cx}" y="${cy - 7}" text-anchor="middle" fill="${t.air}" font-family="'JetBrains Mono', monospace" font-size="16" font-weight="700">${formatDK(allAirAvg, 1)} h⁻¹</text>
+        <text x="${cx}" y="${cy + 8}" text-anchor="middle" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="600" letter-spacing="0.4">AVG VENTILATION</text>
+        <text x="${cx}" y="${cy + 21}" text-anchor="middle" fill="${t.accent}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="600">Ti ${formatDK(allTiAvg, 1)} °C</text>
+      `;
 
-        const airLen = Math.min(48, (p.air / Math.max(2.5, kpis.maxAir)) * 48);
-        const ax1 = cx + Math.cos(angle) * (rInner - 4), ay1 = cy + Math.sin(angle) * (rInner - 4);
-        const ax2 = cx + Math.cos(angle) * (rInner - 4 - airLen), ay2 = cy + Math.sin(angle) * (rInner - 4 - airLen);
-        airBarsSvg += `<line x1="${ax1.toFixed(1)}" y1="${ay1.toFixed(1)}" x2="${ax2.toFixed(1)}" y2="${ay2.toFixed(1)}" stroke="${t.air}" stroke-width="4" stroke-linecap="round" opacity="0.8"/>`;
-      });
+      // =========================================================================
+      // PANELS B & C: SYNCHRONIZED 24H PROFILES (RIGHT)
+      // =========================================================================
+      const pX = 585, pW = 555;
+      const pY = 148, pH = 205;
+      const bY = 412, bH = 180;
+      const slotW = pW / 24;
+      const mapSlotCenterX = (h) => pX + (h - 0.5) * slotW;
+      const mapTickX = (h0) => pX + (h0 / 24) * pW;
 
-      const bandPolygon = maxMinBandOuter.join(" ") + " " + maxMinBandInner.join(" ");
-      const pX = 610, pY = 140, pW = 530, pH = 260;
-      const bY = 455, bH = 155;
-      const mapHourX = (h) => pX + ((h - 1) / 23) * pW;
-      const tLow = Math.min(10, ...activeProf.map(p => Math.min(p.ext, p.tiMin))) - 1;
-      const tHigh = Math.max(29, state.limit2 + 1, ...activeProf.map(p => Math.max(p.tiMax, p.ext))) + 1;
+      // Unoccupied vertical bands separated for Panel B and Panel C so Panel C background never masks its shading
+      let rightUnoccBandsB = "";
+      let rightUnoccBandsC = "";
+      if (showUnoccHighlight) {
+        let runStart = null;
+        const runs = [];
+        for (let h = 1; h <= 24; h++) {
+          if (!prof[h - 1].occupied) {
+            if (runStart === null) runStart = h;
+          } else if (runStart !== null) {
+            runs.push([runStart, h - 1]);
+            runStart = null;
+          }
+        }
+        if (runStart !== null) runs.push([runStart, 24]);
+
+        runs.forEach(([hStart, hEnd]) => {
+          const rx = pX + (hStart - 1) * slotW;
+          const rw = (hEnd - hStart + 1) * slotW;
+          rightUnoccBandsB += `<rect x="${rx.toFixed(1)}" y="${pY}" width="${rw.toFixed(1)}" height="${pH}" fill="${t.air}" fill-opacity="0.09"/>`;
+          rightUnoccBandsC += `<rect x="${rx.toFixed(1)}" y="${bY}" width="${rw.toFixed(1)}" height="${bH}" fill="${t.air}" fill-opacity="0.10"/>`;
+          if (rw >= 62) {
+            rightUnoccBandsB += `<text x="${(rx + rw / 2).toFixed(1)}" y="${pY + pH - 7}" text-anchor="middle" fill="${t.air}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="600" letter-spacing="0.6">UNOCCUPIED</text>`;
+            rightUnoccBandsC += `<text x="${(rx + rw / 2).toFixed(1)}" y="${bY + 13}" text-anchor="middle" fill="${t.air}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="600" letter-spacing="0.6">UNOCCUPIED PASSIVE VENT.</text>`;
+          }
+        });
+      }
+
+      // Grid & axes for Panels B & C
+      const tLow = Math.floor(Math.min(12, ...activeProf.map(p => Math.min(p.ext, p.tiMin))) / 2) * 2;
+      const tHigh = Math.ceil(Math.max(29, state.limit2 + 1, ...activeProf.map(p => Math.max(p.tiMax, p.ext))) / 2) * 2;
       const mapTempY = (v) => pY + pH - ((v - tLow) / Math.max(1, tHigh - tLow)) * pH;
 
-      let rightGrid = "";
-      for (let h = 1; h <= 24; h += 2) {
-        const x = +mapHourX(h).toFixed(1);
-        rightGrid += `
-          <line x1="${x}" y1="${pY}" x2="${x}" y2="${pY + pH}" stroke="${t.grid}" stroke-width="0.6" stroke-dasharray="3,3"/>
-          <line x1="${x}" y1="${bY}" x2="${x}" y2="${bY + bH}" stroke="${t.grid}" stroke-width="0.6" stroke-dasharray="3,3"/>
-          <text x="${x}" y="${bY + bH + 18}" text-anchor="middle" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5">${String(h).padStart(2,'0')}:00</text>
+      let rightGridB = "";
+      let rightGridC = "";
+      for (let h = 0; h <= 24; h += 2) {
+        const x = +mapTickX(h).toFixed(1);
+        rightGridB += `<line x1="${x}" y1="${pY}" x2="${x}" y2="${pY + pH}" stroke="${t.grid}" stroke-width="${h % 6 === 0 ? 0.85 : 0.45}" stroke-dasharray="${h % 6 === 0 ? 'none' : '2,3'}"/>`;
+        rightGridC += `
+          <line x1="${x}" y1="${bY}" x2="${x}" y2="${bY + bH}" stroke="${t.grid}" stroke-width="${h % 6 === 0 ? 0.85 : 0.45}" stroke-dasharray="${h % 6 === 0 ? 'none' : '2,3'}"/>
+          <text x="${x}" y="${bY + bH + 16}" text-anchor="middle" fill="${h % 6 === 0 ? t.text : t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="${h % 6 === 0 ? '600' : '400'}">${String(h).padStart(2, '0')}:00</text>
         `;
       }
 
       const tempSpan = tHigh - tLow;
-      const tempStep = tempSpan > 40 ? 5 : (tempSpan > 18 ? 4 : 2);
-      for (let tv = Math.ceil(tLow / 2) * 2; tv <= tHigh; tv += tempStep) {
+      const tempStep = tempSpan > 34 ? 6 : (tempSpan > 18 ? 4 : 2);
+      for (let tv = Math.ceil(tLow / tempStep) * tempStep; tv <= tHigh; tv += tempStep) {
         const y = +mapTempY(tv).toFixed(1);
-        rightGrid += `
-          <line x1="${pX}" y1="${y}" x2="${pX + pW}" y2="${y}" stroke="${t.grid}" stroke-width="0.6"/>
-          <text x="${pX - 10}" y="${y + 3}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5">${tv}°C</text>
+        rightGridB += `
+          <line x1="${pX}" y1="${y}" x2="${pX + pW}" y2="${y}" stroke="${t.grid}" stroke-width="0.55"/>
+          <text x="${pX - 8}" y="${y + 3}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5">${tv}°C</text>
         `;
       }
 
       const yL1 = +mapTempY(state.limit1).toFixed(1);
       const yL2 = +mapTempY(state.limit2).toFixed(1);
 
-      const tiLine = activeProf.map(p => `${mapHourX(p.hour).toFixed(1)},${mapTempY(p.ti).toFixed(1)}`).join(" ");
-      const extLine = activeProf.map(p => `${mapHourX(p.hour).toFixed(1)},${mapTempY(p.ext).toFixed(1)}`).join(" ");
-      const bandTop = activeProf.map(p => `${mapHourX(p.hour).toFixed(1)},${mapTempY(p.tiMax).toFixed(1)}`);
-      const bandBot = [...activeProf].reverse().map(p => `${mapHourX(p.hour).toFixed(1)},${mapTempY(p.tiMin).toFixed(1)}`);
-      const rangePoly = bandTop.concat(bandBot).join(" ");
+      const tiLine = activeProf.map(p => `${mapSlotCenterX(p.hour).toFixed(1)},${mapTempY(p.ti).toFixed(1)}`).join(" ");
+      const extLine = activeProf.map(p => `${mapSlotCenterX(p.hour).toFixed(1)},${mapTempY(p.ext).toFixed(1)}`).join(" ");
+      const bandTop = activeProf.map(p => `${mapSlotCenterX(p.hour).toFixed(1)},${mapTempY(p.tiMax).toFixed(1)}`);
+      const bandBot = [...activeProf].reverse().map(p => `${mapSlotCenterX(p.hour).toFixed(1)},${mapTempY(p.tiMin).toFixed(1)}`);
+      const rangePoly = !isSingleDay ? bandTop.concat(bandBot).join(" ") : "";
 
-      const maxSun = Math.max(0.35, ...activeProf.map(p => p.sun));
-      const maxAirP = Math.max(2.5, ...activeProf.map(p => p.air));
-      const mapSunY = (v) => bY + bH - (v / maxSun) * (bH - 18);
-      const mapAirY = (v) => bY + bH - (v / maxAirP) * (bH - 18);
+      // Panel C: Hourly Ventilation Bars + Solar Gain Curve
+      const maxSun = Math.max(0.35, ...activeProf.map(p => p.sun)) * 1.12;
+      const mapSunY = (v) => bY + bH - (Math.max(0, v) / maxSun) * (bH - 22);
+      const mapAirY = (v) => bY + bH - (Math.max(0, v) / airScaleMax) * (bH - 22);
 
-      const sunPts = activeProf.map(p => `${mapHourX(p.hour).toFixed(1)},${mapSunY(p.sun).toFixed(1)}`);
-      const sunArea = sunPts.length ? `${mapHourX(activeProf[0].hour).toFixed(1)},${bY + bH} ` + sunPts.join(" ") + ` ${mapHourX(activeProf[activeProf.length - 1].hour).toFixed(1)},${bY + bH}` : "";
-      const airPts = activeProf.map(p => `${mapHourX(p.hour).toFixed(1)},${mapAirY(p.air).toFixed(1)}`).join(" ");
+      let airBarsRightSvg = "";
+      let rightHitsSvg = "";
+      activeProf.forEach(p => {
+        const bx = pX + (p.hour - 1) * slotW + 2.5;
+        const bw = Math.max(4, slotW - 5);
+        const by = mapAirY(p.air);
+        const bh = Math.max(0, (bY + bH) - by);
+        const isUnoccBar = showUnoccHighlight && !p.occupied;
+        const fillOp = showUnoccHighlight ? (isUnoccBar ? 0.85 : 0.25) : 0.72;
+        airBarsRightSvg += `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="1.5" fill="${t.air}" fill-opacity="${fillOp}" stroke="${t.air}" stroke-opacity="${isUnoccBar ? 0.95 : 0.45}" stroke-width="0.7"/>`;
+
+        const occText = hasUnoccSplit ? (p.occupied ? "Occupied" : "Unoccupied") : "Occupied";
+        const rangeText = isSingleDay ? "" : `min ${formatDK(p.tiMin, 1)}–max ${formatDK(p.tiMax, 1)} °C`;
+        const colX = pX + (p.hour - 1) * slotW;
+        rightHitsSvg += `
+          <rect class="hm-cell" x="${colX.toFixed(1)}" y="${pY}" width="${slotW.toFixed(1)}" height="${pH}" fill="transparent" data-h="${p.hour}" data-ti="${p.ti}" data-ext="${p.ext}" data-air="${p.air}" data-sun="${p.sun}" data-occ="${occText}" data-range="${rangeText}"/>
+          <rect class="hm-cell" x="${colX.toFixed(1)}" y="${bY}" width="${slotW.toFixed(1)}" height="${bH}" fill="transparent" data-h="${p.hour}" data-ti="${p.ti}" data-ext="${p.ext}" data-air="${p.air}" data-sun="${p.sun}" data-occ="${occText}" data-range="${rangeText}"/>
+        `;
+      });
+
+      const sunPts = activeProf.map(p => `${mapSlotCenterX(p.hour).toFixed(1)},${mapSunY(p.sun).toFixed(1)}`);
+      const sunArea = sunPts.length ? `${mapSlotCenterX(activeProf[0].hour).toFixed(1)},${bY + bH} ` + sunPts.join(" ") + ` ${mapSlotCenterX(activeProf[activeProf.length - 1].hour).toFixed(1)},${bY + bH}` : "";
+      const yAirMid = +mapAirY(airScaleMax / 2).toFixed(1);
+      const yAirMax = +mapAirY(airScaleMax).toFixed(1);
+
+      // =========================================================================
+      // BOTTOM DESIGN-REPORT LEGEND & KPI STRIP
+      // =========================================================================
+      const kpiItems = hasUnoccSplit ? [
+        { label: "UNOCCUPIED VENTILATION", value: `${formatDK(unoccAirAvg, 2)} h⁻¹`, sub: `Peak ${formatDK(maxUnoccAir, 1)} h⁻¹ · ${unoccProf.length}h/day unoccupied`, col: t.air },
+        { label: "OCCUPIED VENTILATION", value: `${formatDK(occAirAvg, 2)} h⁻¹`, sub: `Peak ${formatDK(maxOccAir, 1)} h⁻¹ · ${occProf.length}h/day occupied`, col: t.muted },
+        { label: "UNOCCUPIED AIRFLOW SHARE", value: `${unoccAirShare}%`, sub: `Of total daily air exchange while empty`, col: t.air },
+        { label: "THERMAL STABILITY", value: `${formatDK(allTiAvg, 1)} °C avg`, sub: `Occ. peak ${formatDK(maxTiOcc, 1)} °C · Swing ΔT ${formatDK(diurnalSwing, 1)} K`, col: t.accent }
+      ] : [
+        { label: "MEAN VENTILATION", value: `${formatDK(allAirAvg, 2)} h⁻¹`, sub: `Peak ${formatDK(peakAirHour.air, 1)} h⁻¹ at ${String(peakAirHour.hour).padStart(2,'0')}:00`, col: t.air },
+        { label: "INDOOR TEMPERATURE", value: `${formatDK(allTiAvg, 1)} °C avg`, sub: `Range ${formatDK(minTiAvg, 1)} – ${formatDK(maxTiAvg, 1)} °C`, col: t.accent },
+        { label: "DIURNAL SWING (ΔT)", value: `${formatDK(diurnalSwing, 1)} K`, sub: `Outdoor mean ${formatDK(allExtAvg, 1)} °C`, col: t.text },
+        { label: "PEAK SOLAR GAIN", value: `${formatDK(peakSunHour.sun, 2)} kW`, sub: `Peaks at ${String(peakSunHour.hour).padStart(2,'0')}:00`, col: t.sun }
+      ];
+
+      let reportKpiSvg = "";
+      kpiItems.forEach((item, idx) => {
+        const kx = 50 + idx * 282;
+        reportKpiSvg += `
+          <g transform="translate(${kx}, 682)">
+            ${idx > 0 ? `<line x1="-18" y1="2" x2="-18" y2="50" stroke="${t.grid}" stroke-width="1"/>` : ''}
+            <text x="0" y="10" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600" letter-spacing="0.6">${item.label}</text>
+            <text x="0" y="33" fill="${item.col}" font-family="'Inter', sans-serif" font-size="20" font-weight="700" letter-spacing="-0.4">${item.value}</text>
+            <text x="0" y="49" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5">${item.sub}</text>
+          </g>
+        `;
+      });
 
       return `
         <svg id="exportedSvg" class="main-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
           <rect width="${W}" height="${H}" fill="${t.bg}"/>
           ${buildBoardHeader(
-            `03 // DØGNETS PULS — ${periodLabel}`,
-            "Cirkulær 24-timers døgnrytme og faseforskydning mellem solindfald, luftskifte (natkøling) og temperatur",
+            `03 // DAY WHEEL — ${periodLabel}`,
+            subtitleText,
             kpis, t
           )}
+
+          <!-- PANEL A: 24H CONCENTRIC DIURNAL WHEEL -->
           <g>
-            <text x="65" y="130" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">A // 24H TERMISK UR (INDETEMP. &amp; LUFTSKIFTE)</text>
-            <circle cx="${cx}" cy="${cy}" r="${rOuter}" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
-            ${clockGrid}
-            <polygon points="${bandPolygon}" fill="${t.accent}" fill-opacity="0.16"/>
+            <text x="50" y="114" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">A // 24H DAY WHEEL — OCCUPANCY, VENTILATION (OUTER) &amp; TEMP. (INNER)</text>
+
+            <!-- Base track circles -->
+            <circle cx="${cx}" cy="${cy}" r="${rVentOut}" fill="${t.bg}" stroke="${t.grid}" stroke-width="0.8"/>
+            <circle cx="${cx}" cy="${cy}" r="${rDivider}" fill="${t.cardBg}" stroke="${t.text}" stroke-opacity="0.3" stroke-width="1"/>
+
+            <!-- Unoccupied shading & radial clock grid -->
+            ${unoccWedgesSvg}
+            ${clockSpokesSvg}
+            ${tempRingsSvg}
+            ${ventRingsSvg}
+
+            <!-- Inner Temperature Curves -->
+            ${bandPoly ? `<polygon points="${bandPoly}" fill="${t.accent}" fill-opacity="0.16"/>` : ''}
+            ${state.pulseShowExtWheel ? `<polygon points="${extPolarPts.join(" ")}" fill="none" stroke="${t.ext}" stroke-width="1.35" stroke-dasharray="4,3"/>` : ''}
             <polygon points="${tiPolarPts.join(" ")}" fill="none" stroke="${t.accent}" stroke-width="2.4" stroke-linejoin="round"/>
-            <circle cx="${cx}" cy="${cy}" r="${rInner}" fill="${t.bg}" stroke="${t.grid}" stroke-width="1"/>
-            ${airBarsSvg}
-            <text x="${cx}" y="${cy - 4}" text-anchor="middle" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="600">24H PULS</text>
-            <text x="${cx}" y="${cy + 10}" text-anchor="middle" fill="${t.air}" font-family="'JetBrains Mono', monospace" font-size="8">AirChange</text>
+
+            <!-- Outer Ventilation Petals & Occupancy Rim -->
+            ${ventWedgesSvg}
+            ${peakAirCalloutSvg}
+            ${occRimSvg}
+
+            <!-- Cardinal Time Anchors -->
+            <text x="${cx}" y="${cy - rHourLbl - 13}" text-anchor="middle" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="600" letter-spacing="0.8">MIDNIGHT</text>
+            <text x="${cx}" y="${cy + rHourLbl + 16}" text-anchor="middle" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="600" letter-spacing="0.8">NOON</text>
+
+            <!-- Center Hub -->
+            <circle cx="${cx}" cy="${cy}" r="${rHub}" fill="${t.bg}" stroke="${t.grid}" stroke-width="1"/>
+            ${centerHubSvg}
+
+            <!-- Interactive Hover Sectors -->
+            ${wheelHitsSvg}
           </g>
+
+          <!-- PANEL B: 24H THERMAL RESPONSE -->
           <g>
-            <text x="${pX}" y="${pY - 12}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">B // TERMISK TRÆGHED: INDETEMP. (GNS + MIN/MAX SPÆND) VS. UDETEMP.</text>
+            <text x="${pX}" y="${pY - 12}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">B // THERMAL RESPONSE (INDOOR VS. OUTDOOR)</text>
+            <!-- Inline Legend B -->
+            <g transform="translate(${pX + 305}, ${pY - 16})" font-family="'JetBrains Mono', monospace" font-size="8.5" fill="${t.muted}">
+              <line x1="0" y1="0" x2="14" y2="0" stroke="${t.accent}" stroke-width="2.4"/><text x="18" y="3">Indoor</text>
+              <rect x="64" y="-5" width="12" height="9" fill="${t.accent}" fill-opacity="0.22"/><text x="80" y="3">Min–Max</text>
+              <line x1="130" y1="0" x2="144" y2="0" stroke="${t.ext}" stroke-width="1.6" stroke-dasharray="4,3"/><text x="148" y="3">Outdoor</text>
+              <line x1="200" y1="0" x2="214" y2="0" stroke="${t.accent}" stroke-width="1.2" stroke-dasharray="3,2"/><text x="218" y="3">${formatDK(state.limit1, 0)}°C</text>
+            </g>
+
             <rect x="${pX}" y="${pY}" width="${pW}" height="${pH}" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
-            <text x="${pX}" y="${bY - 12}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">C // SOLINDFALD (GrossSun kW) &amp; VENTILATION (AirChange h⁻¹)</text>
-            <rect x="${pX}" y="${bY}" width="${pW}" height="${bH}" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
-            ${rightGrid}
-            <line x1="${pX}" y1="${yL1}" x2="${pX + pW}" y2="${yL1}" stroke="${t.accent}" stroke-width="1.1" stroke-dasharray="4,3"/>
-            <line x1="${pX}" y1="${yL2}" x2="${pX + pW}" y2="${yL2}" stroke="${t.ramp[6]}" stroke-width="1.1" stroke-dasharray="3,3"/>
-            <polygon points="${rangePoly}" fill="${t.accent}" fill-opacity="0.15"/>
-            <polyline points="${extLine}" fill="none" stroke="${t.ext}" stroke-width="1.8" stroke-dasharray="5,4"/>
-            <polyline points="${tiLine}" fill="none" stroke="${t.accent}" stroke-width="2.6"/>
-            <polygon points="${sunArea}" fill="${t.sun}" fill-opacity="0.25"/>
-            <polyline points="${sunPts.join(" ")}" fill="none" stroke="${t.sun}" stroke-width="2"/>
-            <polyline points="${airPts}" fill="none" stroke="${t.air}" stroke-width="2.4"/>
-            <text x="${pX - 10}" y="${bY + 18}" text-anchor="end" fill="${t.air}" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="600">${formatDK(maxAirP, 1)} h⁻¹</text>
-            <text x="${pX - 10}" y="${bY + bH}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9">0,0</text>
-            <text x="${pX + pW + 8}" y="${bY + 18}" text-anchor="start" fill="${t.sun}" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="600">${formatDK(maxSun, 2)} kW</text>
+            ${rightUnoccBandsB}
+            ${rightGridB}
+            <line x1="${pX}" y1="${yL1}" x2="${pX + pW}" y2="${yL1}" stroke="${t.accent}" stroke-width="1.15" stroke-dasharray="4,3"/>
+            <line x1="${pX}" y1="${yL2}" x2="${pX + pW}" y2="${yL2}" stroke="${t.ramp[6]}" stroke-width="1.15" stroke-dasharray="3,3"/>
+            <text x="${pX + pW + 6}" y="${yL1 + 3}" fill="${t.accent}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="600">${formatDK(state.limit1, 1)}°</text>
+            ${Math.abs(yL1 - yL2) >= 11 ? `<text x="${pX + pW + 6}" y="${yL2 + 3}" fill="${t.ramp[6]}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="600">${formatDK(state.limit2, 1)}°</text>` : ''}
+            ${rangePoly ? `<polygon points="${rangePoly}" fill="${t.accent}" fill-opacity="0.16"/>` : ''}
+            <polyline points="${extLine}" fill="none" stroke="${t.ext}" stroke-width="1.7" stroke-dasharray="5,4"/>
+            <polyline points="${tiLine}" fill="none" stroke="${t.accent}" stroke-width="2.5"/>
             <rect x="${pX}" y="${pY}" width="${pW}" height="${pH}" fill="none" stroke="${t.text}" stroke-width="0.8"/>
+          </g>
+
+          <!-- PANEL C: 24H PASSIVE VENTILATION & SOLAR GAIN -->
+          <g>
+            <text x="${pX}" y="${bY - 12}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">C // PASSIVE VENTILATION (ACH) &amp; SOLAR GAIN</text>
+            <!-- Inline Legend C -->
+            <g transform="translate(${pX + 298}, ${bY - 16})" font-family="'JetBrains Mono', monospace" font-size="8.5" fill="${t.muted}">
+              <rect x="0" y="-5" width="11" height="9" rx="1" fill="${t.air}" fill-opacity="0.85"/><text x="15" y="3">${showUnoccHighlight ? 'Vent (Unocc.)' : 'AirChange (h⁻¹)'}</text>
+              ${showUnoccHighlight ? `<rect x="96" y="-5" width="11" height="9" rx="1" fill="${t.air}" fill-opacity="0.25" stroke="${t.air}" stroke-width="0.8"/><text x="111" y="3">Vent (Occ.)</text>` : ''}
+              <line x1="${showUnoccHighlight ? 182 : 112}" y1="0" x2="${showUnoccHighlight ? 196 : 126}" y2="0" stroke="${t.sun}" stroke-width="2"/><text x="${showUnoccHighlight ? 200 : 130}" y="3">Solar (kW)</text>
+            </g>
+
+            <rect x="${pX}" y="${bY}" width="${pW}" height="${bH}" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
+            ${rightUnoccBandsC}
+            ${rightGridC}
+            <line x1="${pX}" y1="${yAirMid}" x2="${pX + pW}" y2="${yAirMid}" stroke="${t.grid}" stroke-width="0.55" stroke-dasharray="2,3"/>
+            <line x1="${pX}" y1="${yAirMax}" x2="${pX + pW}" y2="${yAirMax}" stroke="${t.grid}" stroke-width="0.55" stroke-dasharray="2,3"/>
+
+            ${airBarsRightSvg}
+            ${sunArea ? `<polygon points="${sunArea}" fill="${t.sun}" fill-opacity="0.18"/>` : ''}
+            <polyline points="${sunPts.join(" ")}" fill="none" stroke="${t.sun}" stroke-width="2"/>
+
+            <text x="${pX - 8}" y="${yAirMax + 3}" text-anchor="end" fill="${t.air}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">${formatDK(airScaleMax, 1)} h⁻¹</text>
+            <text x="${pX - 8}" y="${yAirMid + 3}" text-anchor="end" fill="${t.air}" fill-opacity="0.8" font-family="'JetBrains Mono', monospace" font-size="8">${formatDK(airScaleMax / 2, 1)}</text>
+            <text x="${pX - 8}" y="${bY + bH}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5">0.0</text>
+            <text x="${pX + pW + 6}" y="${yAirMax + 3}" text-anchor="start" fill="${t.sun}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">${formatDK(maxSun, 2)} kW</text>
+            <text x="${pX + pW + 6}" y="${bY + bH}" text-anchor="start" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">0.00</text>
+
             <rect x="${pX}" y="${bY}" width="${pW}" height="${bH}" fill="none" stroke="${t.text}" stroke-width="0.8"/>
+            ${rightHitsSvg}
+          </g>
+
+          <!-- REPORT FOOTER: COMPACT LEGEND & KEY METRICS -->
+          <g>
+            <line x1="50" y1="642" x2="1150" y2="642" stroke="${t.grid}" stroke-width="1"/>
+            <g transform="translate(50, 661)" font-family="'JetBrains Mono', monospace" font-size="8.5" fill="${t.muted}">
+              <rect x="0" y="-6" width="14" height="6" rx="1" fill="${t.text}" fill-opacity="0.82"/><text x="19" y="0">Occupied rim</text>
+              <rect x="108" y="-6" width="14" height="6" rx="1" fill="${t.air}" fill-opacity="0.45"/><text x="127" y="0">Unoccupied rim &amp; wash</text>
+              <rect x="268" y="-7" width="11" height="8" rx="1" fill="${t.air}" fill-opacity="0.88"/><text x="284" y="0">${showUnoccHighlight ? 'Unoccupied passive vent. (h⁻¹)' : 'Ventilation rate (h⁻¹)'}</text>
+              ${showUnoccHighlight ? `<rect x="476" y="-7" width="11" height="8" rx="1" fill="${t.air}" fill-opacity="0.24" stroke="${t.air}" stroke-width="0.8"/><text x="492" y="0">Occupied vent. (h⁻¹)</text>` : ''}
+              <line x1="${showUnoccHighlight ? 626 : 440}" y1="-3" x2="${showUnoccHighlight ? 642 : 456}" y2="-3" stroke="${t.accent}" stroke-width="2.4"/><text x="${showUnoccHighlight ? 647 : 461}" y="0">Indoor temp. (°C)</text>
+              <line x1="${showUnoccHighlight ? 764 : 580}" y1="-3" x2="${showUnoccHighlight ? 780 : 596}" y2="-3" stroke="${t.ext}" stroke-width="1.5" stroke-dasharray="4,3"/><text x="${showUnoccHighlight ? 785 : 601}" y="0">Outdoor temp. (°C)</text>
+              <text x="1100" y="0" text-anchor="end" fill="${t.muted}">OCCUPANCY: ${hasUnoccSplit ? occWindowLabel : '01:00–24:00 (24H)'}</text>
+            </g>
+            <line x1="50" y1="673" x2="1150" y2="673" stroke="${t.grid}" stroke-width="0.6" stroke-dasharray="2,2"/>
+            ${reportKpiSvg}
           </g>
         </svg>
       `;
     }
 
     /*************************************************************************
-     * 12. VISUALIZATION 4: ADAPTIVE THERMAL COMFORT (OVERSKRIDELSER PR. KAT)
+     * 12. VISUALIZATION 4: ADAPTIVE THERMAL COMFORT (EXCEEDANCES PER CAT.)
      *************************************************************************/
     function renderAdaptiveSVG(kpis, t) {
       const W = 1200, H = 740;
 
       let filtered = state.data;
-      let periodDesc = "Aktiv adaptiv sæson (Θrm ≥ 10 °C)";
+      let periodDesc = "Active adaptive season (Θrm ≥ 10 °C)";
       if (state.adaptivePeriod === "active") {
         filtered = state.data.filter(r => r.trm >= 10.0);
         if (filtered.length < 24) {
           const summerFallback = state.data.filter(r => r.month >= 5 && r.month <= 9);
           if (summerFallback.length > 0) {
             filtered = summerFallback;
-            periodDesc = "Aktiv adaptiv sæson (Maj–Sep fallback)";
+            periodDesc = "Active adaptive season (May–Sep fallback)";
           } else {
             filtered = state.data;
-            periodDesc = "Tilgængelig periode (ingen timer med Θrm ≥ 10 °C)";
+            periodDesc = "Available period (no hours with Θrm ≥ 10 °C)";
           }
         }
       } else if (state.adaptivePeriod === "summer") {
         filtered = state.data.filter(r => r.month >= 6 && r.month <= 8);
-        periodDesc = "Sommermåneder (Jun–Aug)";
+        periodDesc = "Summer months (Jun–Aug)";
       } else {
-        periodDesc = "Hele året (Jan–Dec)";
+        periodDesc = "Full year (Jan–Dec)";
       }
 
       if (filtered.length === 0) {
         return `
           <svg id="exportedSvg" class="main-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
             <rect width="${W}" height="${H}" fill="${t.bg}"/>
-            ${buildBoardHeader("04 // ADAPTIV TERMISK KOMFORT — DS/EN 16798-1 (KAT. I, II & III HIGH/LOW)", periodDesc, kpis, t)}
+            ${buildBoardHeader("04 // ADAPTIVE THERMAL COMFORT — DS/EN 16798-1 (CAT. I, II & III HIGH/LOW)", periodDesc, kpis, t)}
             <rect x="80" y="135" width="1040" height="460" rx="6" fill="${t.cardBg}" stroke="${t.grid}"/>
-            <text x="600" y="365" text-anchor="middle" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600">Ingen data i filen for den valgte adaptive periode</text>
+            <text x="600" y="365" text-anchor="middle" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600">No data in file for the selected adaptive period</text>
           </svg>
         `;
       }
@@ -2392,9 +2781,9 @@
       const maxEx = Math.max(20, overCat1 + underCat1, overCat2 + underCat2, overCat3 + underCat3);
 
       const barCats = [
-        { label: "KATEGORI I", sub: "Uden for θc -3K til +2K", over: overCat1, under: underCat1, col: t.cat2 },
-        { label: "KATEGORI II", sub: "Uden for θc -4K til +3K", over: overCat2, under: underCat2, col: t.cat3 },
-        { label: "KATEGORI III", sub: "Uden for θc -5K til +4K", over: overCat3, under: underCat3, col: t.ramp[6] }
+        { label: "CATEGORY I", sub: "Outside θc -3K to +2K", over: overCat1, under: underCat1, col: t.cat2 },
+        { label: "CATEGORY II", sub: "Outside θc -4K to +3K", over: overCat2, under: underCat2, col: t.cat3 },
+        { label: "CATEGORY III", sub: "Outside θc -5K to +4K", over: overCat3, under: underCat3, col: t.ramp[6] }
       ];
 
       let exBarsSvg = "";
@@ -2412,7 +2801,7 @@
           <rect x="${sX + 165}" y="${by + 2}" width="${barMaxW}" height="22" rx="3" fill="${t.bg}" stroke="${t.grid}"/>
           <rect x="${sX + 165}" y="${by + 2}" width="${wOver.toFixed(1)}" height="22" rx="3" fill="${bc.col}"/>
           <rect x="${(sX + 165 + wOver).toFixed(1)}" y="${by + 2}" width="${wUnder.toFixed(1)}" height="22" rx="3" fill="${t.ramp[0]}"/>
-          <text x="${sX + 165 + barMaxW + 12}" y="${by + 17}" fill="${bc.col}" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="600">${totalFail} t (${pctFail}%)</text>
+          <text x="${sX + 165 + barMaxW + 12}" y="${by + 17}" fill="${bc.col}" font-family="'JetBrains Mono', monospace" font-size="11" font-weight="600">${totalFail} h (${pctFail}%)</text>
         `;
       });
 
@@ -2423,14 +2812,14 @@
         <svg id="exportedSvg" class="main-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
           <rect width="${W}" height="${H}" fill="${t.bg}"/>
           ${buildBoardHeader(
-            "04 // ADAPTIV TERMISK KOMFORT — DS/EN 16798-1 (KAT. I, II & III HIGH/LOW)",
-            `Samtlige indetemperatur-timer plottet mod dynamiske komfortgrænser samt overskridelses-analyse (${periodDesc})`,
+            "04 // ADAPTIVE THERMAL COMFORT — DS/EN 16798-1 (CAT. I, II & III HIGH/LOW)",
+            `All indoor temperature hours plotted against dynamic comfort limits with exceedance breakdown (${periodDesc})`,
             kpis, t
           )}
 
           <!-- TOP: CHRONOLOGICAL PERIOD PLOT -->
           <g>
-            <text x="${tX}" y="${tY - 10}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">A // TIDSLIGT FORLØB HENOVER PERIODEN — TERMISK OPTIMUM (θc) &amp; KATEGORI I, II, III (HIGH / LOW)</text>
+            <text x="${tX}" y="${tY - 10}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">A // CHRONOLOGICAL PROFILE — THERMAL OPTIMUM (θc) &amp; CATEGORY I, II, III (HIGH / LOW)</text>
             <rect x="${tX}" y="${tY}" width="${tW}" height="${tH}" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
             ${topGrid}
 
@@ -2438,24 +2827,24 @@
               <polygon points="${cat3Top.join(" ")} ${cat3Bot.join(" ")}" fill="${t.cat3}" fill-opacity="0.06"/>
               <polyline points="${cat3Top.join(" ")}" fill="none" stroke="${t.cat3}" stroke-width="1.6" stroke-dasharray="6,3"/>
               <polyline points="${cat3LowPts}" fill="none" stroke="${t.cat3}" stroke-width="1.4" stroke-dasharray="6,3"/>
-              <text x="${tX + tW + 6}" y="${mapY(lastLim.cat3High) + 3}" fill="${t.cat3}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">Kat.III High</text>
-              <text x="${tX + tW + 6}" y="${mapY(lastLim.cat3Low) + 3}" fill="${t.cat3}" font-family="'JetBrains Mono', monospace" font-size="8.5">Kat.III Low</text>
+              <text x="${tX + tW + 6}" y="${mapY(lastLim.cat3High) + 3}" fill="${t.cat3}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">Cat.III High</text>
+              <text x="${tX + tW + 6}" y="${mapY(lastLim.cat3Low) + 3}" fill="${t.cat3}" font-family="'JetBrains Mono', monospace" font-size="8.5">Cat.III Low</text>
             ` : ''}
 
             ${state.showCat2 ? `
               <polygon points="${cat2Top.join(" ")} ${cat2Bot.join(" ")}" fill="${t.cat2}" fill-opacity="0.08"/>
               <polyline points="${cat2Top.join(" ")}" fill="none" stroke="${t.cat2}" stroke-width="1.7"/>
               <polyline points="${cat2LowPts}" fill="none" stroke="${t.cat2}" stroke-width="1.5"/>
-              <text x="${tX + tW + 6}" y="${mapY(lastLim.cat2High) + 3}" fill="${t.cat2}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">Kat.II High</text>
-              <text x="${tX + tW + 6}" y="${mapY(lastLim.cat2Low) + 3}" fill="${t.cat2}" font-family="'JetBrains Mono', monospace" font-size="8.5">Kat.II Low</text>
+              <text x="${tX + tW + 6}" y="${mapY(lastLim.cat2High) + 3}" fill="${t.cat2}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">Cat.II High</text>
+              <text x="${tX + tW + 6}" y="${mapY(lastLim.cat2Low) + 3}" fill="${t.cat2}" font-family="'JetBrains Mono', monospace" font-size="8.5">Cat.II Low</text>
             ` : ''}
 
             ${state.showCat1 ? `
               <polygon points="${cat1Top.join(" ")} ${cat1Bot.join(" ")}" fill="${t.cat1}" fill-opacity="0.10"/>
               <polyline points="${cat1Top.join(" ")}" fill="none" stroke="${t.cat1}" stroke-width="1.7"/>
               <polyline points="${cat1LowPts}" fill="none" stroke="${t.cat1}" stroke-width="1.5"/>
-              <text x="${tX + tW + 6}" y="${mapY(lastLim.cat1High) + 3}" fill="${t.cat1}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">Kat.I High</text>
-              <text x="${tX + tW + 6}" y="${mapY(lastLim.cat1Low) + 3}" fill="${t.cat1}" font-family="'JetBrains Mono', monospace" font-size="8.5">Kat.I Low</text>
+              <text x="${tX + tW + 6}" y="${mapY(lastLim.cat1High) + 3}" fill="${t.cat1}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">Cat.I High</text>
+              <text x="${tX + tW + 6}" y="${mapY(lastLim.cat1Low) + 3}" fill="${t.cat1}" font-family="'JetBrains Mono', monospace" font-size="8.5">Cat.I Low</text>
             ` : ''}
 
 
@@ -2471,47 +2860,47 @@
 
           <!-- BOTTOM LEFT: EXCEEDANCE BAR CHART -->
           <g>
-            <text x="${sX}" y="${sY - 10}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">B // SAMLEDE OVERSKRIDELSER PR. KATEGORI (TIMER UDEN FOR GRÆNSERNE)</text>
+            <text x="${sX}" y="${sY - 10}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">B // TOTAL EXCEEDANCES BY CATEGORY (HOURS OUTSIDE LIMITS)</text>
             <rect x="${sX}" y="${sY}" width="${sW}" height="${sH}" rx="4" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
             ${exBarsSvg}
           </g>
 
           <!-- BOTTOM RIGHT: DETAILED EXCEEDANCE TABLE (ONLY NON-COMPLIANT HOURS) -->
           <g transform="translate(${bX}, ${bY})">
-            <text x="0" y="-10" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">C // OVERSKRIDELSES-OVERSIGT: TIMER DER IKKE OVERHOLDER (${totalEval} TIMER TESTET)</text>
+            <text x="0" y="-10" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">C // EXCEEDANCE SUMMARY: NON-COMPLIANT HOURS (${totalEval.toLocaleString('en-US')} HRS TESTED)</text>
             <rect x="0" y="0" width="${bW}" height="${bH}" rx="4" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
 
             <g transform="translate(20, 30)">
               <!-- Table Header -->
-              <text x="0" y="0" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="600">KATEGORI (GRÆNSER)</text>
-              <text x="245" y="0" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="600">OVER HIGH</text>
-              <text x="355" y="0" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="600">UNDER LOW</text>
-              <text x="490" y="0" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="600">IKKE OVERHOLDT</text>
+              <text x="0" y="0" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="600">CATEGORY (LIMITS)</text>
+              <text x="245" y="0" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="600">ABOVE HIGH</text>
+              <text x="355" y="0" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="600">BELOW LOW</text>
+              <text x="490" y="0" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="600">NON-COMPLIANT</text>
               <line x1="0" y1="10" x2="490" y2="10" stroke="${t.grid}" stroke-width="1"/>
 
-              <!-- Row 1: Kat I -->
+              <!-- Row 1: Cat I -->
               <rect x="0" y="24" width="10" height="10" rx="2" fill="${t.cat2}"/>
-              <text x="18" y="33" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">Kat. I (&gt; +2K / &lt; -3K)</text>
-              <text x="245" y="33" text-anchor="end" fill="${t.cat2}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">${overCat1} t</text>
-              <text x="355" y="33" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5">${underCat1} t</text>
-              <text x="490" y="33" text-anchor="end" fill="${t.cat2}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">${overCat1 + underCat1} t (${(((overCat1 + underCat1) / tot) * 100).toFixed(1)}%)</text>
+              <text x="18" y="33" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">Cat. I (&gt; +2K / &lt; -3K)</text>
+              <text x="245" y="33" text-anchor="end" fill="${t.cat2}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">${overCat1} h</text>
+              <text x="355" y="33" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5">${underCat1} h</text>
+              <text x="490" y="33" text-anchor="end" fill="${t.cat2}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">${overCat1 + underCat1} h (${(((overCat1 + underCat1) / tot) * 100).toFixed(1)}%)</text>
 
-              <!-- Row 2: Kat II -->
+              <!-- Row 2: Cat II -->
               <rect x="0" y="62" width="10" height="10" rx="2" fill="${t.cat3}"/>
-              <text x="18" y="71" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">Kat. II (&gt; +3K / &lt; -4K)</text>
-              <text x="245" y="71" text-anchor="end" fill="${t.cat3}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">${overCat2} t</text>
-              <text x="355" y="71" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5">${underCat2} t</text>
-              <text x="490" y="71" text-anchor="end" fill="${t.cat3}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">${overCat2 + underCat2} t (${(((overCat2 + underCat2) / tot) * 100).toFixed(1)}%)</text>
+              <text x="18" y="71" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">Cat. II (&gt; +3K / &lt; -4K)</text>
+              <text x="245" y="71" text-anchor="end" fill="${t.cat3}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">${overCat2} h</text>
+              <text x="355" y="71" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5">${underCat2} h</text>
+              <text x="490" y="71" text-anchor="end" fill="${t.cat3}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">${overCat2 + underCat2} h (${(((overCat2 + underCat2) / tot) * 100).toFixed(1)}%)</text>
 
-              <!-- Row 3: Kat III -->
+              <!-- Row 3: Cat III -->
               <rect x="0" y="100" width="10" height="10" rx="2" fill="${t.ramp[6]}"/>
-              <text x="18" y="109" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">Kat. III (&gt; +4K / &lt; -5K)</text>
-              <text x="245" y="109" text-anchor="end" fill="${t.ramp[6]}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">${overCat3} t</text>
-              <text x="355" y="109" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5">${underCat3} t</text>
-              <text x="490" y="109" text-anchor="end" fill="${t.ramp[6]}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">${overCat3 + underCat3} t (${(((overCat3 + underCat3) / tot) * 100).toFixed(1)}%)</text>
+              <text x="18" y="109" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">Cat. III (&gt; +4K / &lt; -5K)</text>
+              <text x="245" y="109" text-anchor="end" fill="${t.ramp[6]}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">${overCat3} h</text>
+              <text x="355" y="109" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5">${underCat3} h</text>
+              <text x="490" y="109" text-anchor="end" fill="${t.ramp[6]}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">${overCat3 + underCat3} h (${(((overCat3 + underCat3) / tot) * 100).toFixed(1)}%)</text>
 
               <line x1="0" y1="128" x2="490" y2="128" stroke="${t.grid}" stroke-width="1"/>
-              <text x="0" y="150" fill="${t.muted}" font-family="'Inter', sans-serif" font-size="10">DS/EN 16798-1:2019 optimal operativ temperatur: θc = 0,33 · θrm + 18,8 °C (Tilladt afvigelse: ±5 % af brugstiden)</text>
+              <text x="0" y="150" fill="${t.muted}" font-family="'Inter', sans-serif" font-size="9.5">DS/EN 16798-1:2019: θc = 0.33 · θrm + 18.8 °C (Allowed deviation: ±5% of occupied time)</text>
             </g>
           </g>
         </svg>
@@ -2530,8 +2919,8 @@
         const r0 = rows[0] || { day: 1, month: 1 };
         return {
           rows,
-          shortLabel: `Dag: ${r0.day}. ${MONTH_FULL[r0.month - 1]} (Dag ${idx})`,
-          label: `DAGSVISNING — D. ${r0.day}. ${MONTH_FULL[r0.month - 1].toUpperCase()} (DAG #${idx}, 24 TIMER)`
+          shortLabel: `Day: ${formatShortDate(r0.day, r0.month)} (Day ${idx})`,
+          label: `DAILY VIEW — ${r0.day} ${MONTH_FULL[r0.month - 1].toUpperCase()} (DAY #${idx}, 24 HOURS)`
         };
       } else if (scope === "week") {
         const daysInYear = state.daysInYear || 365;
@@ -2542,21 +2931,21 @@
         const rEnd = rows[rows.length - 1] || { day: 7, month: 1 };
         return {
           rows,
-          shortLabel: `Uge ${idx} (${rStart.day}/${rStart.month}–${rEnd.day}/${rEnd.month})`,
-          label: `UGEVISNING — UGE ${idx} (${rStart.day}/${rStart.month} TIL ${rEnd.day}/${rEnd.month}, ${rows.length} TIMER)`
+          shortLabel: `Week ${idx} (${formatShortDate(rStart.day, rStart.month)}–${formatShortDate(rEnd.day, rEnd.month)})`,
+          label: `WEEKLY VIEW — WEEK ${idx} (${formatShortDate(rStart.day, rStart.month).toUpperCase()} TO ${formatShortDate(rEnd.day, rEnd.month).toUpperCase()}, ${rows.length} HOURS)`
         };
       } else if (scope === "month") {
         const rows = state.data.filter(r => r.month === idx);
         return {
           rows,
-          shortLabel: `Måned: ${MONTH_FULL[idx - 1]}`,
-          label: `MÅNEDSVISNING — ${MONTH_FULL[idx - 1].toUpperCase()} (${rows.length} TIMER)`
+          shortLabel: `Month: ${MONTH_FULL[idx - 1]}`,
+          label: `MONTHLY VIEW — ${MONTH_FULL[idx - 1].toUpperCase()} (${rows.length} HOURS)`
         };
       } else {
         return {
           rows: state.data,
-          shortLabel: `Hele året`,
-          label: `TOTALVISNING — HELE ÅRET (${state.data.length} TIMER)`
+          shortLabel: `Full Year`,
+          label: `FULL PERIOD VIEW — FULL YEAR (${state.data.length.toLocaleString('en-US')} HOURS)`
         };
       }
     }
@@ -2569,9 +2958,9 @@
         return `
           <svg id="exportedSvg" class="main-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
             <rect width="${W}" height="${H}" fill="${t.bg}"/>
-            ${buildBoardHeader(`05 // BSIM DATA-INSPEKTØR — ${slice.label}`, "Ingen datarækker fundet for det valgte udsnit", kpis, t)}
+            ${buildBoardHeader(`05 // BSIM DATA INSPECTOR — ${slice.label}`, "No data rows found for the selected slice", kpis, t)}
             <rect x="80" y="135" width="1040" height="460" rx="6" fill="${t.cardBg}" stroke="${t.grid}"/>
-            <text x="600" y="365" text-anchor="middle" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600">Ingen data for det valgte tidspunkt</text>
+            <text x="600" y="365" text-anchor="middle" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600">No data for the selected timeframe</text>
           </svg>
         `;
       }
@@ -2639,8 +3028,8 @@
           const sampleRow = rows[Math.min(rows.length - 1, Math.floor((k / numXTicks) * rows.length))];
           let lbl = "";
           if (state.inspScope === "day") lbl = sampleRow && rows.length !== 24 ? `${String(sampleRow.hour).padStart(2,'0')}:00` : `${String(k + 1).padStart(2,'0')}:00`;
-          else if (state.inspScope === "week" && sampleRow) lbl = `${sampleRow.day}/${sampleRow.month}`;
-          else if (state.inspScope === "month" && sampleRow) lbl = `D.${sampleRow.day}`;
+          else if (state.inspScope === "week" && sampleRow) lbl = formatShortDate(sampleRow.day, sampleRow.month);
+          else if (state.inspScope === "month" && sampleRow) lbl = `Day ${sampleRow.day}`;
           else if (state.inspScope === "total") lbl = MONTH_NAMES[k] || "";
           gridSvg += `<text x="${x + (state.inspScope === 'day' ? 0 : 18)}" y="${bY + bH + 16}" text-anchor="middle" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9">${lbl}</text>`;
         }
@@ -2650,9 +3039,9 @@
       const yLim2 = +mapTempY(state.limit2).toFixed(1);
 
       const statCards = [
-        { name: useTop ? "Top (Operativ)" : "Ti (Inde)", min: stTi.min, max: stTi.max, avg: stTi.avg, unit: "°C", col: t.accent },
+        { name: useTop ? "Top (Operative)" : "Ti (Indoor)", min: stTi.min, max: stTi.max, avg: stTi.avg, unit: "°C", col: t.accent },
         { name: "TiMean", min: stTiM.min, max: stTiM.max, avg: stTiM.avg, unit: "°C", col: t.text },
-        { name: "ExtTmp (Ude)", min: stExt.min, max: stExt.max, avg: stExt.avg, unit: "°C", col: t.ext },
+        { name: "ExtTmp (Outdoor)", min: stExt.min, max: stExt.max, avg: stExt.avg, unit: "°C", col: t.ext },
         { name: "AirChange", min: stAir.min, max: stAir.max, avg: stAir.avg, unit: "h⁻¹", col: t.air },
         { name: "GrossSun", min: stSun.min, max: stSun.max, avg: stSun.avg, unit: "kW", col: t.sun },
         { name: "WindSpeed", min: stWind.min, max: stWind.max, avg: stWind.avg, unit: "m/s", col: t.wind }
@@ -2666,7 +3055,7 @@
             <rect x="0" y="0" width="165" height="66" rx="4" fill="${t.cardBg}" stroke="${t.grid}"/>
             <line x1="0" y1="0" x2="165" y2="0" stroke="${sc.col}" stroke-width="3"/>
             <text x="10" y="18" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="600">${sc.name}</text>
-            <text x="10" y="36" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5">GNS: <tspan fill="${t.text}" font-weight="600">${formatDK(sc.avg, 2)} ${sc.unit}</tspan></text>
+            <text x="10" y="36" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5">AVG: <tspan fill="${t.text}" font-weight="600">${formatDK(sc.avg, 2)} ${sc.unit}</tspan></text>
             <text x="10" y="52" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5">MIN/MAX: ${formatDK(sc.min, 1)} / <tspan fill="${sc.col}" font-weight="600">${formatDK(sc.max, 1)}</tspan></text>
           </g>
         `;
@@ -2676,14 +3065,14 @@
         <svg id="exportedSvg" class="main-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
           <rect width="${W}" height="${H}" fill="${t.bg}"/>
           ${buildBoardHeader(
-            `05 // BSIM DATA-INSPEKTØR — ${slice.label}`,
-            "Synkroniseret multi-parameter tidsserie og statistik for alle BSim-udtræksvariabler",
+            `05 // BSIM DATA INSPECTOR — ${slice.label}`,
+            "Synchronized multi-parameter time series and summary statistics across all BSim export variables",
             kpis, t
           )}
 
           <!-- TOP: TEMPERATURES -->
           <g>
-            <text x="${gX}" y="${gY - 10}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">A // TEMPERATURFORLØB: Ti, TiMean &amp; UDETEMPERATUR ExtTmp (°C)</text>
+            <text x="${gX}" y="${gY - 10}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">A // TEMPERATURE PROFILE: Ti, TiMean &amp; OUTDOOR TEMP. ExtTmp (°C)</text>
             <rect x="${gX}" y="${gY}" width="${gW}" height="${gH}" fill="${t.cardBg}" stroke="${t.grid}"/>
             ${gridSvg}
             <line x1="${gX}" y1="${yLim1}" x2="${gX + gW}" y2="${yLim1}" stroke="${t.accent}" stroke-width="1.2" stroke-dasharray="5,3"/>
@@ -2698,7 +3087,7 @@
 
           <!-- BOTTOM: AIRCHANGE, SOLAR & WIND (INDEPENDENT AXES) -->
           <g>
-            <text x="${gX}" y="${bY - 10}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">B // LUFTSKIFTE (AirChange h⁻¹), SOLINDFALD (GrossSun kW) &amp; VINDHASTIGHED (m/s)</text>
+            <text x="${gX}" y="${bY - 10}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">B // VENTILATION (AirChange h⁻¹), SOLAR GAIN (GrossSun kW) &amp; WIND SPEED (m/s)</text>
             <rect x="${gX}" y="${bY}" width="${gW}" height="${bH}" fill="${t.cardBg}" stroke="${t.grid}"/>
 
             ${state.showSun && sunArea ? `<polygon points="${sunArea}" fill="${t.sun}" fill-opacity="0.22"/><polyline points="${ptsSun.join(" ")}" fill="none" stroke="${t.sun}" stroke-width="1.8"/>` : ''}
@@ -2708,7 +3097,7 @@
             <!-- Left Axis: Locked to AirChange (h⁻¹) -->
             <text x="${gX - 10}" y="${bY + 12}" text-anchor="end" fill="${t.air}" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="600">${formatDK(maxAirAxis, 1)} h⁻¹</text>
             <text x="${gX - 10}" y="${bY + bH / 2 + 3}" text-anchor="end" fill="${t.air}" font-family="'JetBrains Mono', monospace" font-size="8.5" opacity="0.8">${formatDK(maxAirAxis / 2, 1)} h⁻¹</text>
-            <text x="${gX - 10}" y="${bY + bH}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9">0,0</text>
+            <text x="${gX - 10}" y="${bY + bH}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9">0.0</text>
 
             <!-- Right Axis: Locked to GrossSun (kW) + Separate WindSpeed (m/s) Indicator -->
             <text x="${gX + gW + 10}" y="${bY + 12}" text-anchor="start" fill="${t.sun}" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="600">${formatDK(maxSunAxis, 2)} kW</text>
@@ -2726,12 +3115,12 @@
     function renderInspectorTable() {
       const slice = getInspectorSlice();
       const rows = slice.rows;
-      document.getElementById("tablePeriodTitle").textContent = `BSIM RÅDATA // ${slice.label}`;
+      document.getElementById("tablePeriodTitle").textContent = `BSIM RAW DATA // ${slice.label}`;
       const maxRender = 750;
       const shown = rows.slice(0, maxRender);
       document.getElementById("tableRowSummary").textContent = rows.length > maxRender
-        ? `Viser første ${maxRender} af ${rows.length} timer (vælg Måned/Uge/Dag for alle detaljer)`
-        : `Viser alle ${rows.length} timer i perioden`;
+        ? `Showing first ${maxRender} of ${rows.length.toLocaleString('en-US')} hours (select Month/Week/Day for full detail)`
+        : `Showing all ${rows.length.toLocaleString('en-US')} hours in period`;
 
       let html = "";
       for (const r of shown) {
@@ -2742,7 +3131,7 @@
 
         html += `
           <tr class="${rowCls}">
-            <td style="text-align:left; font-weight:600;">${String(r.day).padStart(2,'0')}/${String(r.month).padStart(2,'0')}-${r.year} kl. ${String(r.hour).padStart(2,'0')}:00</td>
+            <td style="text-align:left; font-weight:600;">${String(r.day).padStart(2,'0')} ${MONTH_NAMES[r.month - 1]} ${r.year} ${String(r.hour).padStart(2,'0')}:00</td>
             <td>#${r.doy}</td>
             <td>${formatDK(r.ti, 2)}</td>
             <td>${formatDK(r.timean, 2)}</td>
@@ -2765,7 +3154,7 @@
       state.bookmarks.forEach((bm, idx) => {
         const tag = document.createElement("div");
         tag.className = "bookmark-tag";
-        tag.innerHTML = `<span>${bm.label}</span><span class="del-bm" data-idx="${idx}" title="Fjern bogmærke">×</span>`;
+        tag.innerHTML = `<span>${bm.label}</span><span class="del-bm" data-idx="${idx}" title="Remove bookmark">×</span>`;
         tag.addEventListener("click", (e) => {
           if (e.target.classList.contains("del-bm")) {
             state.bookmarks.splice(idx, 1);
@@ -2783,6 +3172,29 @@
       });
     }
 
+    function populatePulseDayDropdown() {
+      const sel = document.getElementById("pulseDaySelect");
+      if (!sel) return;
+      sel.innerHTML = "";
+      const seen = new Set();
+      for (const r of state.data) {
+        if (!seen.has(r.doy)) {
+          seen.add(r.doy);
+          const opt = document.createElement("option");
+          opt.value = r.doy;
+          opt.textContent = `${formatShortDate(r.day, r.month)} (Day ${r.doy})`;
+          sel.appendChild(opt);
+        }
+      }
+      const opts = Array.from(sel.options || []);
+      if (opts.length > 0) {
+        if (!opts.some(o => parseInt(o.value, 10) === state.pulseDay)) {
+          state.pulseDay = parseInt(opts[0].value, 10) || 1;
+        }
+        sel.value = state.pulseDay;
+      }
+    }
+
     function populateInspectorDropdown() {
       const sel = document.getElementById("inspIndexSelect");
       const scope = state.inspScope;
@@ -2797,7 +3209,7 @@
             seen.add(r.doy);
             const opt = document.createElement("option");
             opt.value = r.doy;
-            opt.textContent = `${r.day}. ${MONTH_FULL[r.month - 1]} (Dag ${r.doy})`;
+            opt.textContent = `${formatShortDate(r.day, r.month)} (Day ${r.doy})`;
             sel.appendChild(opt);
           }
         }
@@ -2811,10 +3223,10 @@
           if (weekRows.length === 0) continue;
           const rS = weekRows[0];
           const rE = weekRows[weekRows.length - 1];
-          const dateSpan = (rS && rE) ? ` (${rS.day}/${rS.month}–${rE.day}/${rE.month})` : "";
+          const dateSpan = (rS && rE) ? ` (${formatShortDate(rS.day, rS.month)}–${formatShortDate(rE.day, rE.month)})` : "";
           const opt = document.createElement("option");
           opt.value = w;
-          opt.textContent = `Uge ${w}${dateSpan}`;
+          opt.textContent = `Week ${w}${dateSpan}`;
           sel.appendChild(opt);
         }
         if (state.inspIndex < 1 || state.inspIndex > 52) state.inspIndex = 27;
@@ -2832,7 +3244,7 @@
         sel.disabled = true;
         const opt = document.createElement("option");
         opt.value = 1;
-        opt.textContent = `Hele perioden (${state.data.length.toLocaleString('da-DK')} timer)`;
+        opt.textContent = `Full period (${state.data.length.toLocaleString('en-US')} hrs)`;
         sel.appendChild(opt);
       }
 
@@ -2854,9 +3266,22 @@
       const t = THEMES[state.theme] || THEMES.nordic;
       const container = document.getElementById("svgContainer");
 
+      document.getElementById("pulseContextBar").classList.toggle("visible", state.activeTab === "pulse");
       document.getElementById("adaptiveContextBar").classList.toggle("visible", state.activeTab === "adaptive");
       document.getElementById("inspectorContextBar").classList.toggle("visible", state.activeTab === "inspector");
       document.getElementById("bsimTablePanel").classList.toggle("visible", state.activeTab === "inspector");
+
+      const pulseDaySel = document.getElementById("pulseDaySelect");
+      if (pulseDaySel) pulseDaySel.style.display = state.pulsePeriod === "day" ? "block" : "none";
+      const occHint = document.getElementById("pulseOccHint");
+      if (occHint) {
+        const occCount = Array.from({ length: 24 }, (_, i) => i + 1).filter(isHourInOccupancyWindow).length;
+        if (occCount < 24 && occCount > 0) {
+          occHint.textContent = `Occupied ${String(state.occStart).padStart(2,'0')}:00–${String(state.occEnd).padStart(2,'0')}:00 · Unoccupied ${24 - occCount}h/day`;
+        } else {
+          occHint.textContent = "All 24h occupied (set schedule in sidebar to split unoccupied hours)";
+        }
+      }
 
       if (state.activeTab === "tapestry") {
         container.innerHTML = renderTapestrySVG(kpis, t);
@@ -2888,14 +3313,16 @@
           const sun = el.getAttribute("data-sun");
           const trm = el.getAttribute("data-trm");
           const tc = el.getAttribute("data-tc");
+          const occ = el.getAttribute("data-occ");
+          const range = el.getAttribute("data-range");
 
           tooltip.innerHTML = `
-            <div style="color:#E8B88A; font-weight:600; margin-bottom:2px;">DATO: ${d} // KL. ${String(h).padStart(2,'0')}:00</div>
-            <div>Indetemp:   <strong>${formatDK(ti, 2)} °C</strong></div>
-            <div>Udetemp:    <strong>${formatDK(ext, 2)} °C</strong></div>
-            <div>Luftskifte: <strong>${formatDK(air, 2)} h⁻¹</strong></div>
-            <div>Solindfald: <strong>${formatDK(sun, 3)} kW</strong></div>
-            ${tc !== null ? `<div style="margin-top:3px; padding-top:3px; border-top:1px solid rgba(255,255,255,0.15);">θrm (Ude):  <strong>${formatDK(trm, 2)} °C</strong></div><div>θc Optimum: <strong>${formatDK(tc, 2)} °C</strong></div>` : ''}
+            <div style="color:#E8B88A; font-weight:600; margin-bottom:2px;">${d ? `DATE: ${d} // ` : ''}${String(h).padStart(2,'0')}:00${occ ? ` · ${occ}` : ''}</div>
+            <div>Indoor temp:  <strong>${formatDK(ti, 2)} °C</strong>${range ? ` <span style="opacity:0.75;">(${range})</span>` : ''}</div>
+            <div>Outdoor temp: <strong>${formatDK(ext, 2)} °C</strong></div>
+            <div>Air change:   <strong>${formatDK(air, 2)} h⁻¹</strong></div>
+            <div>Solar gain:   <strong>${formatDK(sun, 3)} kW</strong></div>
+            ${tc !== null ? `<div style="margin-top:3px; padding-top:3px; border-top:1px solid rgba(255,255,255,0.15);">θrm (Outdoor): <strong>${formatDK(trm, 2)} °C</strong></div><div>θc Optimum:    <strong>${formatDK(tc, 2)} °C</strong></div>` : ''}
           `;
           tooltip.style.opacity = "1";
         });
@@ -2909,16 +3336,21 @@
       });
     }
 
-    function exportCurrentSVG() {
+    function serializeCurrentSVG() {
       const svgEl = document.getElementById("exportedSvg");
-      if (!svgEl) return;
+      if (!svgEl) return null;
       const serializer = new XMLSerializer();
       let source = serializer.serializeToString(svgEl);
       if (!source.match(/^<svg[^>]+xmlns="http\:\/\/www\.w3\.org\/2000\/svg"/)) {
         source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
       }
-      source = '<?xml version="1.0" standalone="no"?>\r\n' + source;
-      const blob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
+      return { svgEl, source };
+    }
+
+    function exportCurrentSVG() {
+      const res = serializeCurrentSVG();
+      if (!res) return;
+      const blob = new Blob(['<?xml version="1.0" standalone="no"?>\r\n' + res.source], { type: "image/svg+xml;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -2927,6 +3359,34 @@
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
+    }
+
+    function exportCurrentPNG() {
+      const res = serializeCurrentSVG();
+      if (!res) return;
+      const scale = 3;
+      const w = parseInt(res.svgEl.getAttribute("width"), 10) || 1200;
+      const h = parseInt(res.svgEl.getAttribute("height"), 10) || 740;
+      const blob = new Blob([res.source], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = w * scale;
+        canvas.height = h * scale;
+        const ctx = canvas.getContext("2d");
+        ctx.scale(scale, scale);
+        ctx.drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        const link = document.createElement("a");
+        link.href = canvas.toDataURL("image/png");
+        link.download = `BSim_${state.zoneName}_${state.activeTab}_${state.theme}_3x.png`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      };
+      img.onerror = () => URL.revokeObjectURL(url);
+      img.src = url;
     }
 
     /*************************************************************************
@@ -3023,9 +3483,21 @@
     document.getElementById("highlightOverheat").addEventListener("change", (e) => { state.highlightOverheat = e.target.checked; updateAll(); });
     document.getElementById("tempMetricSelect").addEventListener("change", (e) => { state.tempMetric = e.target.value; updateAll(); });
     document.getElementById("cloudColorBy").addEventListener("change", (e) => { state.cloudColorBy = e.target.value; updateAll(); });
-    document.getElementById("pulsePeriod").addEventListener("change", (e) => { state.pulsePeriod = e.target.value; updateAll(); });
+    function syncPulsePeriod(val) {
+      state.pulsePeriod = val;
+      document.getElementById("pulsePeriod").value = val;
+      document.getElementById("pulsePeriodBar").value = val;
+      updateAll();
+    }
+    document.getElementById("pulsePeriod").addEventListener("change", (e) => syncPulsePeriod(e.target.value));
+    document.getElementById("pulsePeriodBar").addEventListener("change", (e) => syncPulsePeriod(e.target.value));
+    document.getElementById("pulseDaySelect").addEventListener("change", (e) => { state.pulseDay = parseInt(e.target.value, 10) || 1; updateAll(); });
+    document.getElementById("pulseHighlightUnocc").addEventListener("change", (e) => { state.pulseHighlightUnocc = e.target.checked; updateAll(); });
+    document.getElementById("pulseShowExtWheel").addEventListener("change", (e) => { state.pulseShowExtWheel = e.target.checked; updateAll(); });
+    document.getElementById("pulseWeekdaysOnly").addEventListener("change", (e) => { state.pulseWeekdaysOnly = e.target.checked; updateAll(); });
     document.getElementById("themeSelect").addEventListener("change", (e) => { state.theme = e.target.value; updateAll(); });
     document.getElementById("exportSvgBtn").addEventListener("click", exportCurrentSVG);
+    document.getElementById("exportPngBtn").addEventListener("click", exportCurrentPNG);
 
     document.getElementById("adaptivePeriodSelect").addEventListener("change", (e) => { state.adaptivePeriod = e.target.value; updateAll(); });
     document.getElementById("showOptimum").addEventListener("change", (e) => { state.showOptimum = e.target.checked; updateAll(); });
@@ -3078,7 +3550,7 @@
       updateAll();
     });
 
-    // Most Loaded Week Button (Højest belastede uge)
+    // Most Loaded Week Button
     document.getElementById("inspPeakWeekBtn").addEventListener("click", () => {
       const worstWeek = findMostLoadedWeek();
       state.inspScope = "week";
@@ -3118,6 +3590,7 @@
     // Boot
     generateInitialDataFromProfile();
     populateInspectorDropdown();
+    populatePulseDayDropdown();
     updateAll();
   </script>
 </body>
