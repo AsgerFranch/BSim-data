@@ -918,10 +918,19 @@
       <div class="context-bar" id="energyContextBar">
         <div class="context-row">
           <div class="nav-group">
-            <strong style="font-family:var(--font-mono); font-size:11px;">ENERGY SETTINGS:</strong>
+            <strong style="font-family:var(--font-mono); font-size:11px;">ENERGY METRIC:</strong>
+            <select id="energyMetricSelect" style="width:195px;">
+              <option value="all">All End-Uses (Total)</option>
+              <option value="heat">Space Heating Only</option>
+              <option value="cool">Active Cooling Only</option>
+              <option value="light">Artificial Lighting Only</option>
+              <option value="equip">Equipment &amp; Appliances Only</option>
+              <option value="fan">Ventilation Fans Only</option>
+              <option value="solar">Solar Heat Gain Only</option>
+            </select>
             <label class="ctx-field">Area (m²)<input type="number" id="energyAreaInput" min="5" max="10000" step="1" value="24"></label>
             <label class="ctx-field">BR18 Target (kWh/m²)<input type="number" id="energyTargetInput" min="10" max="200" step="5" value="30"></label>
-            <select id="energyUnitSelect" style="width:165px;">
+            <select id="energyUnitSelect" style="width:155px;">
               <option value="specific">Specific (kWh/m²)</option>
               <option value="total">Total Zone (kWh)</option>
             </select>
@@ -1161,6 +1170,7 @@
       energyArea: 24,
       energyTarget: 30,
       energyUnit: "specific",
+      energyMetric: "all",
       energyShowSolar: true,
       co2Outdoor: 420,
       co2Limit: 1000,
@@ -3368,23 +3378,45 @@
         cool: t.air,
         light: t.sun,
         equip: t.wind,
-        fan: t.ok
+        fan: t.ok,
+        solar: t.sun
       };
 
+      const metricMetaMap = {
+        heat:  { label: "Space Heating",          short: "Heating",   col: cols.heat },
+        cool:  { label: "Active Cooling",         short: "Cooling",   col: cols.cool },
+        light: { label: "Artificial Lighting",    short: "Lighting",  col: cols.light },
+        equip: { label: "Equipment & Appliances", short: "Equipment", col: cols.equip },
+        fan:   { label: "Ventilation Fans",       short: "Fans",      col: cols.fan },
+        solar: { label: "Solar Heat Gain",        short: "Solar",     col: cols.solar }
+      };
+      const activeMetric = metricMetaMap[state.energyMetric] ? state.energyMetric : "all";
+      const isFiltered = activeMetric !== "all";
+      const mMeta = isFiltered ? metricMetaMap[activeMetric] : null;
+      const showSolarOverlay = state.energyShowSolar && activeMetric !== "solar";
+
       const targetVal = Math.max(10, Number(state.energyTarget) || 30);
+      const selectedTotalKwh = isFiltered ? en.totals[activeMetric] : en.totals.total;
+      const selectedEui = selectedTotalKwh / en.area;
       const euiDelta = en.eui - targetVal;
       const passBr18 = en.eui <= targetVal;
       const sourceNote = en.measured
         ? "Source: Parsed directly from BSim energy columns"
         : `Source: Thermal-balance estimate (${en.area} m² floor area · edit above or load BSim heat balance)`;
 
+      const selectedMonthlyVal = (m) => (isFiltered ? m[activeMetric] : m.total);
+      const selectedPeakMonth = en.monthly.reduce((best, m) => (selectedMonthlyVal(m) > selectedMonthlyVal(best) ? m : best), en.monthly[0]);
+      const selectedWinterKwh = en.monthly.filter(m => m.month <= 3 || m.month >= 10).reduce((s, m) => s + selectedMonthlyVal(m), 0);
+      const selectedSummerKwh = en.monthly.filter(m => m.month >= 4 && m.month <= 9).reduce((s, m) => s + selectedMonthlyVal(m), 0);
+
       // =========================================================================
-      // PANEL A: MONTHLY STACKED ENERGY DEMAND (LEFT TOP)
+      // PANEL A: MONTHLY ENERGY DEMAND (ALL OR SINGLE SELECTED METRIC)
       // =========================================================================
       const pX = 96, pY = 142, pW = 626, pH = 242;
-      const maxMonthVal = Math.max(1, ...en.monthly.map(m => m.total / div));
-      const yAxisMax = Math.ceil((maxMonthVal * 1.18) / (isSpec ? 2 : 50)) * (isSpec ? 2 : 50);
-      const mapY = (v) => pY + pH - (Math.max(0, v) / Math.max(1, yAxisMax)) * pH;
+      const maxMonthVal = Math.max(0, ...en.monthly.map(m => selectedMonthlyVal(m) / div));
+      const axisStep = isSpec ? (maxMonthVal < 2 ? 0.5 : (maxMonthVal < 8 ? 1 : 2)) : (maxMonthVal < 40 ? 10 : 50);
+      const yAxisMax = Math.max(axisStep * 2, Math.ceil((Math.max(0.1, maxMonthVal) * 1.18) / axisStep) * axisStep);
+      const mapY = (v) => pY + pH - (Math.max(0, v) / Math.max(0.1, yAxisMax)) * pH;
 
       const maxSolarM = Math.max(1, ...en.monthly.map(m => m.solar / div));
       const solarAxisMax = Math.ceil((maxSolarM * 1.18) / (isSpec ? 2 : 50)) * (isSpec ? 2 : 50);
@@ -3406,13 +3438,15 @@
       let barsSvg = "";
       let hitRectsA = "";
       const solarPts = [];
-      const stackKeys = [
-        { k: "heat", col: cols.heat },
-        { k: "fan", col: cols.fan },
-        { k: "equip", col: cols.equip },
-        { k: "light", col: cols.light },
-        { k: "cool", col: cols.cool }
-      ];
+      const stackKeys = isFiltered
+        ? [{ k: activeMetric, col: mMeta.col }]
+        : [
+            { k: "heat", col: cols.heat },
+            { k: "fan", col: cols.fan },
+            { k: "equip", col: cols.equip },
+            { k: "light", col: cols.light },
+            { k: "cool", col: cols.cool }
+          ];
 
       en.monthly.forEach((m, idx) => {
         const cx = pX + (idx + 0.5) * slotW;
@@ -3420,7 +3454,7 @@
         let cum = 0;
         stackKeys.forEach(sk => {
           const val = m[sk.k] / div;
-          if (val <= 0.001) return;
+          if (val <= 0.0005) return;
           const yTop = mapY(cum + val);
           const yBot = mapY(cum);
           const h = Math.max(1.2, yBot - yTop);
@@ -3428,21 +3462,25 @@
           cum += val;
         });
 
-        const totVal = m.total / div;
+        const totVal = selectedMonthlyVal(m) / div;
         const yTot = mapY(totVal);
-        if (totVal > 0.05) {
+        if (totVal > 0.01) {
           barsSvg += `<text x="${cx.toFixed(1)}" y="${(yTot - 5).toFixed(1)}" text-anchor="middle" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="600">${formatDK(totVal, dec)}</text>`;
         }
         barsSvg += `<text x="${cx.toFixed(1)}" y="${pY + pH + 16}" text-anchor="middle" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">${MONTH_NAMES[idx]}</text>`;
 
-        if (state.energyShowSolar) {
+        if (showSolarOverlay) {
           solarPts.push(`${cx.toFixed(1)},${mapSolarY(m.solar / div).toFixed(1)}`);
         }
 
-        hitRectsA += `<rect class="hm-cell" data-export-ignore="true" x="${(pX + idx * slotW).toFixed(1)}" y="${pY}" width="${slotW.toFixed(1)}" height="${pH}" fill="transparent" data-mode="energy" data-m="${MONTH_FULL[idx]}" data-unit="${unitLbl}" data-total="${formatDK(totVal, dec)}" data-heat="${fmtVal(m.heat)}" data-cool="${fmtVal(m.cool)}" data-light="${fmtVal(m.light)}" data-equip="${fmtVal(m.equip)}" data-fan="${fmtVal(m.fan)}" data-solar="${fmtVal(m.solar)}" data-ext="${formatDK(m.extAvg, 1)}"/>`;
+        hitRectsA += `<rect class="hm-cell" data-export-ignore="true" x="${(pX + idx * slotW).toFixed(1)}" y="${pY}" width="${slotW.toFixed(1)}" height="${pH}" fill="transparent" data-mode="energy" data-m="${MONTH_FULL[idx]}" data-unit="${unitLbl}" data-focus="${isFiltered ? mMeta.label : ''}" data-focusval="${formatDK(totVal, dec)}" data-total="${fmtVal(m.total)}" data-heat="${fmtVal(m.heat)}" data-cool="${fmtVal(m.cool)}" data-light="${fmtVal(m.light)}" data-equip="${fmtVal(m.equip)}" data-fan="${fmtVal(m.fan)}" data-solar="${fmtVal(m.solar)}" data-ext="${formatDK(m.extAvg, 1)}"/>`;
       });
 
-      const solarLineSvg = (state.energyShowSolar && solarPts.length) ? `
+      const emptyMetricNote = (isFiltered && selectedTotalKwh <= 0.01)
+        ? `<text x="${pX + pW / 2}" y="${pY + pH / 2}" text-anchor="middle" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="10">0.0 ${unitLbl} — No ${mMeta.label.toLowerCase()} demand in this zone</text>`
+        : "";
+
+      const solarLineSvg = (showSolarOverlay && solarPts.length) ? `
         <polyline points="${solarPts.join(" ")}" fill="none" stroke="${t.sun}" stroke-width="1.8" stroke-dasharray="4,3"/>
         ${solarPts.map(pt => { const [sx, sy] = pt.split(","); return `<circle cx="${sx}" cy="${sy}" r="2.6" fill="${t.bg}" stroke="${t.sun}" stroke-width="1.5"/>`; }).join("")}
         <text x="${pX + pW + 6}" y="${pY + 8}" fill="${t.sun}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="600">${formatDK(solarAxisMax, 0)}</text>
@@ -3457,6 +3495,11 @@
       const solarSpec = formatDK(en.totals.solar / en.area, 1);
       const intSpec = formatDK((en.totals.light + en.totals.equip) / en.area, 1);
       const coolFanSpec = formatDK((en.totals.cool + en.totals.fan) / en.area, 1);
+      const opFor = (keys) => (!isFiltered || keys.includes(activeMetric)) ? 1 : 0.25;
+      const opHeat = opFor(["heat"]);
+      const opInt = opFor(["light", "equip"]);
+      const opVent = opFor(["fan", "cool"]);
+      const opSolar = opFor(["solar"]);
 
       const archSectionSvg = `
         <g transform="translate(${bX}, ${bY})">
@@ -3466,38 +3509,33 @@
           <line x1="20" y1="206" x2="${bW - 20}" y2="206" stroke="${t.grid}" stroke-width="1" stroke-dasharray="4,3"/>
 
           <!-- Building cross-section envelope -->
-          <!-- Slab -->
           <rect x="92" y="192" width="184" height="10" fill="${t.grid}" stroke="${t.text}" stroke-width="1"/>
-          <!-- Left insulated wall -->
           <rect x="92" y="96" width="14" height="96" fill="${t.bg}" stroke="${t.text}" stroke-width="1"/>
           <line x1="99" y1="98" x2="99" y2="190" stroke="${t.muted}" stroke-width="0.7" stroke-dasharray="3,2"/>
-          <!-- Right facade wall with large south glazing -->
           <rect x="262" y="96" width="14" height="22" fill="${t.bg}" stroke="${t.text}" stroke-width="1"/>
           <rect x="262" y="176" width="14" height="16" fill="${t.bg}" stroke="${t.text}" stroke-width="1"/>
-          <!-- South Glazing -->
           <rect x="266" y="118" width="6" height="58" fill="${t.air}" fill-opacity="0.28" stroke="${t.air}" stroke-width="1.2"/>
-          <!-- Pitched Roof Envelope -->
           <polygon points="82,98 184,48 286,98 274,98 184,56 94,98" fill="${t.bg}" stroke="${t.text}" stroke-width="1.1"/>
-          <!-- Interior room background -->
           <polygon points="106,98 184,59 262,98 262,192 106,192" fill="${t.bg}" fill-opacity="0.75"/>
 
           <!-- Interior Radiator (Heating) -->
-          <g transform="translate(112, 156)">
+          <g transform="translate(112, 156)" opacity="${opHeat}">
             <rect x="0" y="0" width="22" height="28" rx="2" fill="${cols.heat}" fill-opacity="0.18" stroke="${cols.heat}" stroke-width="1.2"/>
             <line x1="6" y1="4" x2="6" y2="24" stroke="${cols.heat}" stroke-width="1"/>
             <line x1="11" y1="4" x2="11" y2="24" stroke="${cols.heat}" stroke-width="1"/>
             <line x1="16" y1="4" x2="16" y2="24" stroke="${cols.heat}" stroke-width="1"/>
-            <!-- Rising heat waves -->
             <path d="M 5 -4 Q 7 -9 5 -14 M 11 -4 Q 13 -9 11 -14 M 17 -4 Q 19 -9 17 -14" fill="none" stroke="${cols.heat}" stroke-width="1.1"/>
           </g>
 
           <!-- Interior Pendant Lamp (Lighting) -->
-          <line x1="184" y1="60" x2="184" y2="86" stroke="${t.text}" stroke-width="0.9"/>
-          <path d="M 176 92 Q 184 84 192 92 Z" fill="${cols.light}" stroke="${t.text}" stroke-width="0.8"/>
-          <polygon points="178,94 190,94 202,118 166,118" fill="${cols.light}" fill-opacity="0.16"/>
+          <g opacity="${opFor(["light"])}">
+            <line x1="184" y1="60" x2="184" y2="86" stroke="${t.text}" stroke-width="0.9"/>
+            <path d="M 176 92 Q 184 84 192 92 Z" fill="${cols.light}" stroke="${t.text}" stroke-width="0.8"/>
+            <polygon points="178,94 190,94 202,118 166,118" fill="${cols.light}" fill-opacity="0.16"/>
+          </g>
 
           <!-- Minimal Occupant & Desk (Equipment) -->
-          <g transform="translate(166, 152)">
+          <g transform="translate(166, 152)" opacity="${opFor(["equip"])}">
             <line x1="0" y1="22" x2="36" y2="22" stroke="${t.text}" stroke-width="1.1"/>
             <line x1="4" y1="22" x2="4" y2="40" stroke="${t.text}" stroke-width="1"/>
             <line x1="32" y1="22" x2="32" y2="40" stroke="${t.text}" stroke-width="1"/>
@@ -3505,39 +3543,51 @@
           </g>
 
           <!-- Sun + Solar Gain Rays (Right) -->
-          <circle cx="332" cy="84" r="10" fill="${t.sun}" fill-opacity="0.25" stroke="${t.sun}" stroke-width="1.4"/>
-          <path d="M 318 96 L 244 146" stroke="${t.sun}" stroke-width="1.8" stroke-dasharray="4,2"/>
-          <polygon points="240,149 249,147 246,141" fill="${t.sun}"/>
-          <path d="M 322 108 L 252 156" stroke="${t.sun}" stroke-width="1.2" stroke-opacity="0.65"/>
+          <g opacity="${opSolar}">
+            <circle cx="332" cy="84" r="10" fill="${t.sun}" fill-opacity="0.25" stroke="${t.sun}" stroke-width="1.4"/>
+            <path d="M 318 96 L 244 146" stroke="${t.sun}" stroke-width="1.8" stroke-dasharray="4,2"/>
+            <polygon points="240,149 249,147 246,141" fill="${t.sun}"/>
+            <path d="M 322 108 L 252 156" stroke="${t.sun}" stroke-width="1.2" stroke-opacity="0.65"/>
+          </g>
 
           <!-- Passive Vent / Exhaust Airflow (Upper Roof/Window) -->
-          <path d="M 218 82 Q 238 56 264 56" fill="none" stroke="${t.air}" stroke-width="1.8"/>
-          <polygon points="268,56 260,52 260,60" fill="${t.air}"/>
+          <g opacity="${opVent}">
+            <path d="M 218 82 Q 238 56 264 56" fill="none" stroke="${t.air}" stroke-width="1.8"/>
+            <polygon points="268,56 260,52 260,60" fill="${t.air}"/>
+          </g>
 
           <!-- Callout 1: Heating (Left) -->
-          <line x1="112" y1="168" x2="72" y2="168" stroke="${cols.heat}" stroke-width="1" stroke-dasharray="2,2"/>
-          <text x="14" y="156" fill="${cols.heat}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="700">HEATING</text>
-          <text x="14" y="170" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="700">${heatSpec}</text>
-          <text x="14" y="181" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="7.5">kWh/m²·yr</text>
+          <g opacity="${opHeat}">
+            <line x1="112" y1="168" x2="72" y2="168" stroke="${cols.heat}" stroke-width="1" stroke-dasharray="2,2"/>
+            <text x="14" y="156" fill="${cols.heat}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="700">HEATING</text>
+            <text x="14" y="170" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="700">${heatSpec}</text>
+            <text x="14" y="181" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="7.5">kWh/m²·yr</text>
+          </g>
 
           <!-- Callout 2: Internal Loads (Left Upper) -->
-          <line x1="168" y1="106" x2="72" y2="106" stroke="${cols.equip}" stroke-width="1" stroke-dasharray="2,2"/>
-          <text x="14" y="96" fill="${cols.equip}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="700">LIGHT+EQUIP</text>
-          <text x="14" y="110" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="700">${intSpec}</text>
-          <text x="14" y="121" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="7.5">kWh/m²·yr</text>
+          <g opacity="${opInt}">
+            <line x1="168" y1="106" x2="72" y2="106" stroke="${cols.equip}" stroke-width="1" stroke-dasharray="2,2"/>
+            <text x="14" y="96" fill="${cols.equip}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="700">${activeMetric === 'light' ? 'LIGHTING' : (activeMetric === 'equip' ? 'EQUIPMENT' : 'LIGHT+EQUIP')}</text>
+            <text x="14" y="110" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="700">${activeMetric === 'light' ? formatDK(en.totals.light / en.area, 1) : (activeMetric === 'equip' ? formatDK(en.totals.equip / en.area, 1) : intSpec)}</text>
+            <text x="14" y="121" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="7.5">kWh/m²·yr</text>
+          </g>
 
           <!-- Callout 3: Ventilation / Cooling (Top Right) -->
-          <text x="276" y="42" fill="${t.air}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="700">VENT / COOL</text>
-          <text x="276" y="56" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="700">${coolFanSpec}</text>
-          <text x="276" y="67" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="7.5">kWh/m² · ${formatDK(en.avgAir, 1)} h⁻¹</text>
+          <g opacity="${opVent}">
+            <text x="276" y="42" fill="${t.air}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="700">${activeMetric === 'fan' ? 'VENT FANS' : (activeMetric === 'cool' ? 'COOLING' : 'VENT / COOL')}</text>
+            <text x="276" y="56" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="700">${activeMetric === 'fan' ? formatDK(en.totals.fan / en.area, 1) : (activeMetric === 'cool' ? formatDK(en.totals.cool / en.area, 1) : coolFanSpec)}</text>
+            <text x="276" y="67" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="7.5">kWh/m² · ${formatDK(en.avgAir, 1)} h⁻¹</text>
+          </g>
 
           <!-- Callout 4: Solar Gain (Bottom Right) -->
-          <text x="284" y="142" fill="${t.sun}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="700">SOLAR GAIN</text>
-          <text x="284" y="156" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="700">${solarSpec}</text>
-          <text x="284" y="167" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="7.5">kWh/m² (free)</text>
+          <g opacity="${opSolar}">
+            <text x="284" y="142" fill="${t.sun}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="700">SOLAR GAIN</text>
+            <text x="284" y="156" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="700">${solarSpec}</text>
+            <text x="284" y="167" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="7.5">kWh/m² (free)</text>
+          </g>
 
           <!-- Caption Strip -->
-          <text x="${bW / 2}" y="226" text-anchor="middle" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">FLOOR AREA: ${en.area} m²  ·  VOLUME: ${en.vol} m³  ·  THERMAL ZONE BALANCE</text>
+          <text x="${bW / 2}" y="226" text-anchor="middle" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">FLOOR AREA: ${en.area} m²  ·  VOLUME: ${en.vol} m³  ·  ${isFiltered ? `FOCUS: ${mMeta.label.toUpperCase()}` : 'THERMAL ZONE BALANCE'}</text>
         </g>
       `;
 
@@ -3547,11 +3597,11 @@
       const cX = 50, cY = 466, cW = 515, cH = 212;
       const totSafe = Math.max(0.001, en.totals.total);
       const breakdown = [
-        { label: "Space Heating", val: en.totals.heat, col: cols.heat },
-        { label: "Equipment & Appliances", val: en.totals.equip, col: cols.equip },
-        { label: "Artificial Lighting", val: en.totals.light, col: cols.light },
-        { label: "Ventilation Fans", val: en.totals.fan, col: cols.fan },
-        { label: "Active Cooling", val: en.totals.cool, col: cols.cool }
+        { key: "heat",  label: "Space Heating",          val: en.totals.heat,  col: cols.heat },
+        { key: "equip", label: "Equipment & Appliances", val: en.totals.equip, col: cols.equip },
+        { key: "light", label: "Artificial Lighting",    val: en.totals.light, col: cols.light },
+        { key: "fan",   label: "Ventilation Fans",       val: en.totals.fan,   col: cols.fan },
+        { key: "cool",  label: "Active Cooling",         val: en.totals.cool,  col: cols.cool }
       ].sort((a, b) => b.val - a.val);
 
       let segBarSvg = "";
@@ -3560,7 +3610,8 @@
       breakdown.forEach(item => {
         const w = (item.val / totSafe) * segW;
         if (w >= 1) {
-          segBarSvg += `<rect x="${segX.toFixed(1)}" y="18" width="${w.toFixed(1)}" height="14" fill="${item.col}"/>`;
+          const segOp = (!isFiltered || activeMetric === item.key) ? 1 : 0.22;
+          segBarSvg += `<rect x="${segX.toFixed(1)}" y="18" width="${w.toFixed(1)}" height="14" fill="${item.col}" fill-opacity="${segOp}"/>`;
           segX += w;
         }
       });
@@ -3570,44 +3621,87 @@
         const ry = 54 + idx * 24;
         const pct = (item.val / totSafe) * 100;
         const barLen = (item.val / totSafe) * 175;
+        const isSel = activeMetric === item.key;
+        const rowOp = (!isFiltered || isSel) ? 1 : 0.34;
         rowsC += `
-          <rect x="20" y="${ry - 8}" width="8" height="8" rx="1.5" fill="${item.col}"/>
-          <text x="35" y="${ry}" fill="${t.text}" font-family="'Inter', sans-serif" font-size="10.5" font-weight="500">${item.label}</text>
-          <rect x="198" y="${ry - 7}" width="175" height="6" rx="2" fill="${t.grid}" fill-opacity="0.5"/>
-          <rect x="198" y="${ry - 7}" width="${Math.max(item.val > 0 ? 2 : 0, barLen).toFixed(1)}" height="6" rx="2" fill="${item.col}"/>
-          <text x="448" y="${ry}" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="600">${fmtVal(item.val)} ${unitLbl}</text>
-          <text x="495" y="${ry}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9">${formatDK(pct, 0)}%</text>
+          <g class="energy-metric-row" data-metric="${item.key}" style="cursor:pointer;" opacity="${rowOp}">
+            <rect x="14" y="${ry - 13}" width="${cW - 28}" height="20" fill="transparent" data-export-ignore="true"/>
+            <rect x="20" y="${ry - 8}" width="8" height="8" rx="1.5" fill="${item.col}"/>
+            <text x="35" y="${ry}" fill="${t.text}" font-family="'Inter', sans-serif" font-size="10.5" font-weight="${isSel ? '700' : '500'}">${item.label}${isSel ? ' ●' : ''}</text>
+            <rect x="198" y="${ry - 7}" width="175" height="6" rx="2" fill="${t.grid}" fill-opacity="0.5"/>
+            <rect x="198" y="${ry - 7}" width="${Math.max(item.val > 0 ? 2 : 0, barLen).toFixed(1)}" height="6" rx="2" fill="${item.col}"/>
+            <text x="448" y="${ry}" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="${isSel ? '700' : '600'}">${fmtVal(item.val)} ${unitLbl}</text>
+            <text x="495" y="${ry}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9">${formatDK(pct, 0)}%</text>
+          </g>
         `;
       });
 
-      const winterPct = Math.round((en.winterTotal / totSafe) * 100);
-      const summerPct = 100 - winterPct;
+      const selSeasonSafe = Math.max(0.001, selectedWinterKwh + selectedSummerKwh);
+      const winterPct = selectedTotalKwh > 0.001 ? Math.round((selectedWinterKwh / selSeasonSafe) * 100) : 0;
+      const summerPct = selectedTotalKwh > 0.001 ? (100 - winterPct) : 0;
 
       // =========================================================================
       // PANEL D: BR18 BENCHMARK & ARCHITECTURAL REPORT DIGEST (RIGHT BOTTOM)
       // =========================================================================
       const dX = 595, dY = 466, dW = 555, dH = 212;
-      const scaleMax = Math.max(95, Math.ceil((Math.max(en.eui, targetVal) * 1.3) / 10) * 10);
+      const benchVal = isFiltered ? selectedEui : en.eui;
+      const scaleMax = Math.max(95, Math.ceil((Math.max(en.eui, benchVal, targetVal) * 1.3) / 10) * 10);
       const gX = 24, gW = dW - 48, gY = 40, gH = 16;
       const mapBench = (v) => gX + (Math.max(0, Math.min(scaleMax, v)) / scaleMax) * gW;
       const xLow = mapBench(20);
       const xTarget = mapBench(targetVal);
-      const xZone = mapBench(en.eui);
+      const xZone = mapBench(benchVal);
+      const pinCol = isFiltered ? mMeta.col : (passBr18 ? t.ok : t.accent);
 
       const topEndUse = breakdown[0];
       const topPct = Math.round((topEndUse.val / totSafe) * 100);
-      const digest1 = `${topEndUse.label} drives ${topPct}% of annual demand (${formatDK(topEndUse.val / en.area, 1)} kWh/m²), peaking in ${MONTH_FULL[en.peakMonth.month - 1]} (${formatDK(en.peakMonth.total / en.area, 1)} kWh/m²).`;
-      const digest2 = en.totals.cool < 0.05 * en.totals.total
-        ? `Passive solar gain supplies ${solarSpec} kWh/m²·yr while natural airing (${formatDK(en.avgAir, 1)} h⁻¹ avg) avoids mechanical cooling.`
-        : `Active cooling uses ${formatDK(en.totals.cool / en.area, 1)} kWh/m²·yr alongside ${solarSpec} kWh/m²·yr solar gain; external shading can cut summer load.`;
-      const digest3 = passBr18
-        ? `Zone EUI (${formatDK(en.eui, 1)} kWh/m²·yr) meets the BR18 reference (${targetVal} kWh/m²·yr) with ${formatDK(Math.abs(euiDelta), 1)} kWh/m² margin.`
-        : `Zone EUI (${formatDK(en.eui, 1)} kWh/m²·yr) exceeds the BR18 reference (${targetVal} kWh/m²·yr) by ${formatDK(euiDelta, 1)} kWh/m²; tighten winter losses.`;
+      const selSharePct = Math.round((selectedTotalKwh / totSafe) * 100);
+      const selBr18Pct = Math.round((selectedEui / targetVal) * 100);
+      const digest1 = isFiltered
+        ? `${mMeta.label} totals ${formatDK(selectedEui, 1)} kWh/m²·yr (${formatDK(selectedTotalKwh, 0)} kWh), peaking in ${MONTH_FULL[selectedPeakMonth.month - 1]} (${formatDK(selectedMonthlyVal(selectedPeakMonth) / en.area, 1)} kWh/m²).`
+        : `${topEndUse.label} drives ${topPct}% of annual demand (${formatDK(topEndUse.val / en.area, 1)} kWh/m²), peaking in ${MONTH_FULL[en.peakMonth.month - 1]} (${formatDK(en.peakMonth.total / en.area, 1)} kWh/m²).`;
+      const digest2 = isFiltered
+        ? `${winterPct}% occurs during Oct–Mar (${formatDK(selectedWinterKwh / en.area, 1)} kWh/m²) and ${summerPct}% during Apr–Sep (${formatDK(selectedSummerKwh / en.area, 1)} kWh/m²).`
+        : (en.totals.cool < 0.05 * en.totals.total
+            ? `Passive solar gain supplies ${solarSpec} kWh/m²·yr while natural airing (${formatDK(en.avgAir, 1)} h⁻¹ avg) avoids mechanical cooling.`
+            : `Active cooling uses ${formatDK(en.totals.cool / en.area, 1)} kWh/m²·yr alongside ${solarSpec} kWh/m²·yr solar gain; external shading can cut summer load.`);
+      const digest3 = isFiltered
+        ? (activeMetric === "solar"
+            ? `Free solar heat gain offsets ${formatDK(selectedEui, 1)} kWh/m²·yr compared to ${heatSpec} kWh/m²·yr space heating demand.`
+            : `${mMeta.label} accounts for ${selSharePct}% of total zone energy and ${selBr18Pct}% of the BR18 reference (${targetVal} kWh/m²·yr).`)
+        : (passBr18
+            ? `Zone EUI (${formatDK(en.eui, 1)} kWh/m²·yr) meets the BR18 reference (${targetVal} kWh/m²·yr) with ${formatDK(Math.abs(euiDelta), 1)} kWh/m² margin.`
+            : `Zone EUI (${formatDK(en.eui, 1)} kWh/m²·yr) exceeds the BR18 reference (${targetVal} kWh/m²·yr) by ${formatDK(euiDelta, 1)} kWh/m²; tighten winter losses.`);
 
       // =========================================================================
       // BOTTOM KPI STRIP
       // =========================================================================
-      const kpiStripItems = [
+      const kpiStripItems = isFiltered ? [
+        {
+          label: `ANNUAL ${mMeta.label.toUpperCase()}`,
+          value: `${formatDK(selectedEui, 1)} kWh/m²`,
+          sub: `Total ${formatDK(selectedTotalKwh, 0)} kWh/yr (${en.area} m² floor)`,
+          col: mMeta.col
+        },
+        {
+          label: activeMetric === "solar" ? "PASSIVE SOLAR OFFSET" : "SHARE OF TOTAL ENERGY",
+          value: activeMetric === "solar" ? `${formatDK(selectedEui, 1)} kWh/m²` : `${selSharePct}%`,
+          sub: activeMetric === "solar" ? `Vs. ${heatSpec} kWh/m² space heating` : `Out of ${formatDK(en.eui, 1)} kWh/m² total EUI`,
+          col: t.text
+        },
+        {
+          label: `PEAK ${mMeta.short.toUpperCase()} MONTH`,
+          value: `${MONTH_FULL[selectedPeakMonth.month - 1]}`,
+          sub: `${fmtVal(selectedMonthlyVal(selectedPeakMonth))} ${unitLbl} · Winter ${winterPct}% / Summer ${summerPct}%`,
+          col: mMeta.col
+        },
+        {
+          label: `VS. BR18 TARGET (${targetVal})`,
+          value: `${selBr18Pct}% of limit`,
+          sub: `Zone total: ${formatDK(en.eui, 1)} kWh/m²·yr`,
+          col: selectedEui <= targetVal ? t.ok : t.cat3
+        }
+      ] : [
         {
           label: "ANNUAL ENERGY INTENSITY",
           value: `${formatDK(en.eui, 1)} kWh/m²`,
@@ -3647,30 +3741,42 @@
         `;
       });
 
+      const legendASvg = isFiltered ? `
+        <g transform="translate(530, 110)">
+          <rect x="0" y="-5" width="9" height="8" rx="1" fill="${mMeta.col}"/><text x="13" y="3" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">${mMeta.label}</text>
+          ${showSolarOverlay ? `<line x1="126" y1="-1" x2="140" y2="-1" stroke="${t.sun}" stroke-width="1.8" stroke-dasharray="3,2"/><text x="144" y="3" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">Solar</text>` : ''}
+        </g>
+      ` : `
+        <g transform="translate(344, 110)">
+          <rect x="0" y="-5" width="9" height="8" rx="1" fill="${cols.heat}"/><text x="12" y="3" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">Heat</text>
+          <rect x="46" y="-5" width="9" height="8" rx="1" fill="${cols.fan}"/><text x="58" y="3" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">Fans</text>
+          <rect x="92" y="-5" width="9" height="8" rx="1" fill="${cols.equip}"/><text x="104" y="3" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">Equip</text>
+          <rect x="144" y="-5" width="9" height="8" rx="1" fill="${cols.light}"/><text x="156" y="3" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">Light</text>
+          <rect x="196" y="-5" width="9" height="8" rx="1" fill="${cols.cool}"/><text x="208" y="3" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">Cool</text>
+          ${showSolarOverlay ? `<line x1="244" y1="-1" x2="258" y2="-1" stroke="${t.sun}" stroke-width="1.8" stroke-dasharray="3,2"/><text x="262" y="3" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">Solar</text>` : ''}
+        </g>
+      `;
+
       return `
         <svg id="exportedSvg" class="main-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
           <rect width="${W}" height="${H}" fill="${t.bg}"/>
           ${buildBoardHeader(
-            "06 // ENERGY USE & BUILDING DEMAND",
-            `Annual operational energy profile, architectural energy balance, and BR18 benchmark (${unitYr}) — ${sourceNote}`,
+            isFiltered ? `06 // ENERGY USE — ${mMeta.label.toUpperCase()} ONLY` : "06 // ENERGY USE & BUILDING DEMAND",
+            isFiltered
+              ? `Isolated monthly ${mMeta.label.toLowerCase()} profile, seasonal split, and BR18 context (${unitYr}) — ${sourceNote}`
+              : `Annual operational energy profile, architectural energy balance, and BR18 benchmark (${unitYr}) — ${sourceNote}`,
             kpis, t
           )}
 
-          <!-- PANEL A: MONTHLY STACKED DEMAND -->
+          <!-- PANEL A: MONTHLY ENERGY DEMAND -->
           <g>
-            <text x="50" y="114" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">A // MONTHLY ENERGY DEMAND (${unitLbl.toUpperCase()})</text>
-            <g transform="translate(344, 110)">
-              <rect x="0" y="-5" width="9" height="8" rx="1" fill="${cols.heat}"/><text x="12" y="3" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">Heat</text>
-              <rect x="46" y="-5" width="9" height="8" rx="1" fill="${cols.fan}"/><text x="58" y="3" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">Fans</text>
-              <rect x="92" y="-5" width="9" height="8" rx="1" fill="${cols.equip}"/><text x="104" y="3" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">Equip</text>
-              <rect x="144" y="-5" width="9" height="8" rx="1" fill="${cols.light}"/><text x="156" y="3" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">Light</text>
-              <rect x="196" y="-5" width="9" height="8" rx="1" fill="${cols.cool}"/><text x="208" y="3" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">Cool</text>
-              ${state.energyShowSolar ? `<line x1="244" y1="-1" x2="258" y2="-1" stroke="${t.sun}" stroke-width="1.8" stroke-dasharray="3,2"/><text x="262" y="3" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">Solar</text>` : ''}
-            </g>
+            <text x="50" y="114" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">A // MONTHLY ${isFiltered ? mMeta.label.toUpperCase() : 'ENERGY DEMAND'} (${unitLbl.toUpperCase()})</text>
+            ${legendASvg}
 
             <rect x="${pX}" y="${pY}" width="${pW}" height="${pH}" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
             ${gridA}
             ${barsSvg}
+            ${emptyMetricNote}
             ${solarLineSvg}
             <rect x="${pX}" y="${pY}" width="${pW}" height="${pH}" fill="none" stroke="${t.text}" stroke-width="0.8"/>
             <text x="${pX - 38}" y="${pY + pH / 2}" text-anchor="middle" transform="rotate(-90 ${pX - 38} ${pY + pH / 2})" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">${unitLbl.toUpperCase()} / MONTH</text>
@@ -3685,14 +3791,14 @@
 
           <!-- PANEL C: END-USE BREAKDOWN -->
           <g transform="translate(${cX}, ${cY})">
-            <text x="0" y="-12" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">C // END-USE BREAKDOWN &amp; SEASONAL SPLIT</text>
+            <text x="0" y="-12" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">C // END-USE BREAKDOWN (CLICK ANY ROW TO ISOLATE)</text>
             <rect x="0" y="0" width="${cW}" height="${cH}" rx="4" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
             <rect x="20" y="18" width="${segW}" height="14" rx="2" fill="${t.grid}"/>
             ${segBarSvg}
             ${rowsC}
             <line x1="20" y1="172" x2="${cW - 20}" y2="172" stroke="${t.grid}" stroke-width="1"/>
-            <text x="20" y="193" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="600">HEATING SEASON (OCT–MAR): <tspan fill="${cols.heat}">${winterPct}%</tspan> (${fmtVal(en.winterTotal)} ${unitLbl})</text>
-            <text x="${cW - 20}" y="193" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9">SUMMER (APR–SEP): ${summerPct}%</text>
+            <text x="20" y="193" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="600">${isFiltered ? mMeta.short.toUpperCase() + ' ' : ''}OCT–MAR: <tspan fill="${pinCol}">${winterPct}%</tspan> (${fmtVal(selectedWinterKwh)} ${unitLbl})</text>
+            <text x="${cW - 20}" y="193" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9">APR–SEP: ${summerPct}% (${fmtVal(selectedSummerKwh)} ${unitLbl})</text>
           </g>
 
           <!-- PANEL D: BR18 BENCHMARK & REPORT DIGEST -->
@@ -3701,8 +3807,8 @@
             <rect x="0" y="0" width="${dW}" height="${dH}" rx="4" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
 
             <!-- Benchmark Scale -->
-            <text x="${gX}" y="26" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">ENERGY USE INTENSITY SCALE (kWh/m²·yr)</text>
-            <text x="${gX + gW}" y="26" text-anchor="end" fill="${passBr18 ? t.ok : t.cat3}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="700">${passBr18 ? 'MEETS BR18 TARGET' : 'EXCEEDS BR18 TARGET'}</text>
+            <text x="${gX}" y="26" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">${isFiltered ? mMeta.label.toUpperCase() : 'ENERGY USE INTENSITY'} VS. BR18 (kWh/m²·yr)</text>
+            <text x="${gX + gW}" y="26" text-anchor="end" fill="${isFiltered ? pinCol : (passBr18 ? t.ok : t.cat3)}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="700">${isFiltered ? `${selBr18Pct}% OF BR18 TARGET` : (passBr18 ? 'MEETS BR18 TARGET' : 'EXCEEDS BR18 TARGET')}</text>
 
             <rect x="${gX}" y="${gY}" width="${Math.max(0, xLow - gX).toFixed(1)}" height="${gH}" fill="${t.ok}" fill-opacity="0.24"/>
             <rect x="${xLow.toFixed(1)}" y="${gY}" width="${Math.max(0, xTarget - xLow).toFixed(1)}" height="${gH}" fill="${t.cat2}" fill-opacity="0.22"/>
@@ -3716,19 +3822,19 @@
             <text x="${xLow.toFixed(1)}" y="${gY + gH + 14}" text-anchor="middle" fill="${t.ok}" font-family="'JetBrains Mono', monospace" font-size="8">20</text>
             <text x="${(gX + gW).toFixed(1)}" y="${gY + gH + 14}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">${scaleMax} kWh/m²</text>
 
-            <!-- Zone Pin Marker -->
-            <line x1="${xZone.toFixed(1)}" y1="${gY - 2}" x2="${xZone.toFixed(1)}" y2="${gY + gH + 2}" stroke="${passBr18 ? t.ok : t.accent}" stroke-width="2.6"/>
-            <polygon points="${xZone.toFixed(1)},${gY - 1} ${(xZone - 5).toFixed(1)},${gY - 9} ${(xZone + 5).toFixed(1)},${gY - 9}" fill="${passBr18 ? t.ok : t.accent}"/>
-            <text x="${Math.min(gX + gW - 40, Math.max(gX + 40, xZone)).toFixed(1)}" y="${gY - 12}" text-anchor="middle" fill="${passBr18 ? t.ok : t.accent}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="700">ZONE: ${formatDK(en.eui, 1)}</text>
+            <!-- Zone / Metric Pin Marker -->
+            <line x1="${xZone.toFixed(1)}" y1="${gY - 2}" x2="${xZone.toFixed(1)}" y2="${gY + gH + 2}" stroke="${pinCol}" stroke-width="2.6"/>
+            <polygon points="${xZone.toFixed(1)},${gY - 1} ${(xZone - 5).toFixed(1)},${gY - 9} ${(xZone + 5).toFixed(1)},${gY - 9}" fill="${pinCol}"/>
+            <text x="${Math.min(gX + gW - 55, Math.max(gX + 55, xZone)).toFixed(1)}" y="${gY - 12}" text-anchor="middle" fill="${pinCol}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="700">${isFiltered ? mMeta.short.toUpperCase() : 'ZONE'}: ${formatDK(benchVal, 1)}</text>
 
             <!-- Report Digest -->
             <line x1="20" y1="98" x2="${dW - 20}" y2="98" stroke="${t.grid}" stroke-width="1"/>
             <text x="20" y="116" fill="${t.accent}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="700" letter-spacing="0.6">ARCHITECTURE REPORT DIGEST</text>
-            <circle cx="24" cy="134" r="2.5" fill="${cols.heat}"/>
+            <circle cx="24" cy="134" r="2.5" fill="${pinCol}"/>
             <text x="34" y="137" fill="${t.text}" font-family="'Inter', sans-serif" font-size="10">${escapeXml(digest1)}</text>
             <circle cx="24" cy="158" r="2.5" fill="${t.sun}"/>
             <text x="34" y="161" fill="${t.text}" font-family="'Inter', sans-serif" font-size="10">${escapeXml(digest2)}</text>
-            <circle cx="24" cy="182" r="2.5" fill="${passBr18 ? t.ok : t.cat3}"/>
+            <circle cx="24" cy="182" r="2.5" fill="${isFiltered ? mMeta.col : (passBr18 ? t.ok : t.cat3)}"/>
             <text x="34" y="185" fill="${t.text}" font-family="'Inter', sans-serif" font-size="10">${escapeXml(digest3)}</text>
           </g>
 
@@ -4468,8 +4574,11 @@
           if (mode === "energy") {
             const m = el.getAttribute("data-m");
             const u = el.getAttribute("data-unit");
+            const focus = el.getAttribute("data-focus");
+            const focusVal = el.getAttribute("data-focusval");
             tooltip.innerHTML = `
               <div style="color:#E8B88A; font-weight:600; margin-bottom:2px;">MONTH: ${m.toUpperCase()} (${el.getAttribute("data-ext")} °C avg ext)</div>
+              ${focus ? `<div>${focus}: <strong>${focusVal} ${u}</strong></div>` : ''}
               <div>Total demand: <strong>${el.getAttribute("data-total")} ${u}</strong></div>
               <div>Heating:      <strong>${el.getAttribute("data-heat")} ${u}</strong></div>
               <div>Cooling:      <strong>${el.getAttribute("data-cool")} ${u}</strong></div>
@@ -4532,6 +4641,17 @@
         });
         el.addEventListener("mouseleave", () => {
           tooltip.style.opacity = "0";
+        });
+      });
+
+      // Click any row in Energy End-Use Breakdown to isolate/unselect that metric in-place
+      document.querySelectorAll(".energy-metric-row").forEach(rowEl => {
+        rowEl.addEventListener("click", () => {
+          const m = rowEl.getAttribute("data-metric");
+          state.energyMetric = (state.energyMetric === m) ? "all" : m;
+          const sel = document.getElementById("energyMetricSelect");
+          if (sel) sel.value = state.energyMetric;
+          updateAll();
         });
       });
     }
@@ -4749,7 +4869,8 @@
       const res = serializeCurrentSVG({ embedWebFonts: true });
       if (!res) return;
       const blob = new Blob(['<?xml version="1.0" encoding="UTF-8" standalone="no"?>\r\n' + res.source], { type: "image/svg+xml;charset=utf-8" });
-      triggerBlobDownload(blob, `BSim_${safeFileToken(state.zoneName)}_${state.activeTab}_${state.theme}.svg`);
+      const tabTok = (state.activeTab === "energy" && state.energyMetric !== "all") ? `energy_${state.energyMetric}` : state.activeTab;
+      triggerBlobDownload(blob, `BSim_${safeFileToken(state.zoneName)}_${tabTok}_${state.theme}.svg`);
     }
 
     async function exportCurrentPNG() {
@@ -4761,7 +4882,8 @@
       btn.textContent = "Rendering…";
       try {
         const bytes = await svgSourceToPngBytes(res.source, res.width, res.height, 3);
-        triggerBlobDownload(new Blob([bytes], { type: "image/png" }), `BSim_${safeFileToken(state.zoneName)}_${state.activeTab}_${state.theme}_3x.png`);
+        const tabTok = (state.activeTab === "energy" && state.energyMetric !== "all") ? `energy_${state.energyMetric}` : state.activeTab;
+        triggerBlobDownload(new Blob([bytes], { type: "image/png" }), `BSim_${safeFileToken(state.zoneName)}_${tabTok}_${state.theme}_3x.png`);
       } catch (err) {
         alert("Could not export PNG: " + (err?.message || err));
       } finally {
@@ -4930,6 +5052,10 @@
     document.getElementById("showCat3").addEventListener("change", (e) => { state.showCat3 = e.target.checked; updateAll(); });
 
     // Energy & CO2 context bar controls
+    document.getElementById("energyMetricSelect").addEventListener("change", (e) => {
+      state.energyMetric = e.target.value;
+      updateAll();
+    });
     document.getElementById("energyAreaInput").addEventListener("input", (e) => {
       state.energyArea = Math.max(5, parseFloat(e.target.value) || 24);
       updateAll();
