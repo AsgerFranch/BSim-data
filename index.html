@@ -460,6 +460,120 @@
       font-size: 11px;
     }
 
+    /* SIMULATION LIST (SIDEBAR) */
+    .sim-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 190px;
+      overflow-y: auto;
+    }
+
+    .sim-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #FFFFFF;
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+
+    .sim-item:hover { border-color: var(--text-muted); }
+    .sim-item.active { border-color: var(--text-main); box-shadow: inset 2px 0 0 var(--text-main); }
+
+    .sim-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .sim-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .sim-name {
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-main);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .sim-meta {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sim-rename-input {
+      width: 100%;
+      padding: 2px 5px;
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      border: 1px solid var(--accent);
+      border-radius: 3px;
+    }
+
+    .sim-actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .sim-icon-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 11px;
+      padding: 2px 4px;
+      border-radius: 3px;
+      line-height: 1;
+    }
+
+    .sim-icon-btn:hover { color: var(--text-main); background: #F2F2F2; }
+    .sim-icon-btn.del:hover { color: var(--crit-color); }
+
+    .mode-switch {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      overflow: hidden;
+      background: #FFFFFF;
+    }
+
+    .mode-switch button {
+      border: none;
+      background: #FFFFFF;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 5px 9px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .mode-switch button.active {
+      background: var(--text-main);
+      color: #FFFFFF;
+    }
+
     /* CANVAS CONTAINER */
     .canvas-wrap {
       flex: 1;
@@ -622,24 +736,22 @@
       <h1>BSim Graphic Studio 2.1</h1>
     </div>
 
-    <!-- 01 // FILE UPLOAD -->
+    <!-- 01 // FILE UPLOAD & SIMULATIONS -->
     <div class="control-group">
-      <span class="section-label">01 // Data Input (.txt / .g97)</span>
+      <span class="section-label">01 // Simulations &amp; Data (.txt / .g97)</span>
       <div class="dropzone" id="dropzone">
-        <div class="dropzone-title">Drop BSim export here</div>
-        <div class="dropzone-sub">Or click to select a file<br>(.txt, .tsv, .csv or .g97 from BSim)</div>
-        <input type="file" id="fileInput" accept=".txt,.csv,.tsv,.g97" style="display:none">
+        <div class="dropzone-title">Drop BSim file(s) to load or compare</div>
+        <div class="dropzone-sub">Select 1 or more files to add variants<br>(.txt, .tsv, .csv or .g97 from BSim)</div>
+        <input type="file" id="fileInput" accept=".txt,.csv,.tsv,.g97" multiple style="display:none">
       </div>
-      <button class="btn-secondary" id="openPasteBtn">Paste raw text from clipboard</button>
+      <button class="btn-secondary" id="openPasteBtn">Paste raw text as simulation</button>
 
-      <div class="zone-badge">
+      <div class="sim-list" id="simList"></div>
+
+      <div class="zone-badge" id="zoneBadgeRow" style="display:none;">
         <span class="label">ZONE:</span>
         <span class="val" id="zoneNameDisplay">ThermalZone_SouthBedroom</span>
         <select id="zoneSelect" style="display:none; max-width:195px; padding:3px 6px; font-family:var(--font-mono); font-size:11px; font-weight:600;"></select>
-      </div>
-      <div class="zone-badge">
-        <span class="label">DATA POINTS:</span>
-        <span class="val" id="rowCountDisplay">8,760 hrs</span>
       </div>
     </div>
 
@@ -860,18 +972,24 @@
       <div class="context-bar" id="adaptiveContextBar">
         <div class="context-row">
           <div class="nav-group">
-            <strong style="font-family:var(--font-mono); font-size:11px;">DS/EN 16798-1 PERIOD:</strong>
-            <select id="adaptivePeriodSelect" style="width:270px;">
+            <div class="mode-switch" id="adaptiveModeSwitch">
+              <button type="button" data-mode="single" class="active">Single Run</button>
+              <button type="button" data-mode="compare" id="adaptiveCompareBtn">Compare (1)</button>
+            </div>
+            <label class="ctx-field" id="adaptiveBaselineWrap" style="display:none;">Compare vs.
+              <select id="adaptiveBaselineSelect" style="width:165px;"></select>
+            </label>
+            <select id="adaptivePeriodSelect" style="width:245px;">
               <option value="active">Active adaptive season (Θrm ≥ 10 °C, May–Sep)</option>
               <option value="all">Full year (Jan–Dec incl. heating season)</option>
               <option value="summer">Summer months only (Jun–Aug)</option>
             </select>
           </div>
           <div class="series-toggles">
-            <label class="checkbox-row"><input type="checkbox" id="showOptimum" checked> <span>θc (Thermal optimum)</span></label>
-            <label class="checkbox-row"><input type="checkbox" id="showCat1" checked> <span>Cat. I (θc +2/-3K)</span></label>
-            <label class="checkbox-row"><input type="checkbox" id="showCat2" checked> <span>Cat. II (θc +3/-4K)</span></label>
-            <label class="checkbox-row"><input type="checkbox" id="showCat3" checked> <span>Cat. III (θc +4/-5K)</span></label>
+            <label class="checkbox-row"><input type="checkbox" id="showOptimum" checked> <span>θc (Optimum)</span></label>
+            <label class="checkbox-row"><input type="checkbox" id="showCat1" checked> <span>Cat. I (+2/-3K)</span></label>
+            <label class="checkbox-row"><input type="checkbox" id="showCat2" checked> <span>Cat. II (+3/-4K)</span></label>
+            <label class="checkbox-row"><input type="checkbox" id="showCat3" checked> <span>Cat. III (+4/-5K)</span></label>
           </div>
         </div>
       </div>
@@ -918,8 +1036,14 @@
       <div class="context-bar" id="energyContextBar">
         <div class="context-row">
           <div class="nav-group">
-            <strong style="font-family:var(--font-mono); font-size:11px;">ENERGY METRIC:</strong>
-            <select id="energyMetricSelect" style="width:195px;">
+            <div class="mode-switch" id="energyModeSwitch">
+              <button type="button" data-mode="single" class="active">Single Run</button>
+              <button type="button" data-mode="compare" id="energyCompareBtn">Compare (1)</button>
+            </div>
+            <label class="ctx-field" id="energyBaselineWrap" style="display:none;">Compare vs.
+              <select id="energyBaselineSelect" style="width:155px;"></select>
+            </label>
+            <select id="energyMetricSelect" style="width:185px;">
               <option value="all">All End-Uses (Total)</option>
               <option value="heat">Space Heating Only</option>
               <option value="cool">Active Cooling Only</option>
@@ -929,14 +1053,14 @@
               <option value="solar">Solar Heat Gain Only</option>
             </select>
             <label class="ctx-field">Area (m²)<input type="number" id="energyAreaInput" min="5" max="10000" step="1" value="24"></label>
-            <label class="ctx-field">BR18 Target (kWh/m²)<input type="number" id="energyTargetInput" min="10" max="200" step="5" value="30"></label>
-            <select id="energyUnitSelect" style="width:155px;">
+            <label class="ctx-field">BR18<input type="number" id="energyTargetInput" min="10" max="200" step="5" value="30" style="width:54px;"></label>
+            <select id="energyUnitSelect" style="width:140px;">
               <option value="specific">Specific (kWh/m²)</option>
               <option value="total">Total Zone (kWh)</option>
             </select>
           </div>
           <div class="series-toggles">
-            <label class="checkbox-row"><input type="checkbox" id="energyShowSolar" checked> <span>Show solar gain overlay</span></label>
+            <label class="checkbox-row" id="energyShowSolarWrap"><input type="checkbox" id="energyShowSolar" checked> <span>Solar overlay</span></label>
             <span class="source-pill" id="energySourceBadge">ESTIMATED FROM THERMAL MODEL</span>
           </div>
         </div>
@@ -1032,7 +1156,8 @@
         sun: "#D99B26",
         air: "#3E7B8B",
         ext: "#666666",
-        wind: "#6D597A"
+        wind: "#6D597A",
+        variants: ["#C85A32", "#3E7B8B", "#2E6F40", "#D99B26", "#6D597A", "#4A5568"]
       },
       mono: {
         name: "Architectural Monochrome",
@@ -1050,7 +1175,8 @@
         sun: "#666666",
         air: "#222222",
         ext: "#888888",
-        wind: "#444444"
+        wind: "#444444",
+        variants: ["#111111", "#D93025", "#555555", "#888888", "#B31B1B", "#333333"]
       },
       fjord: {
         name: "Nordic Fjord & Pine",
@@ -1068,7 +1194,8 @@
         sun: "#D49A35",
         air: "#2E6F7E",
         ext: "#6A7F7B",
-        wind: "#4A5859"
+        wind: "#4A5859",
+        variants: ["#2E6F7E", "#C9643B", "#2C6B56", "#D49A35", "#5E726D", "#2B586E"]
       },
       blueprint: {
         name: "Technical Blueprint",
@@ -1086,7 +1213,8 @@
         sun: "#F5C451",
         air: "#4CD4E0",
         ext: "#7D9AB8",
-        wind: "#B388EB"
+        wind: "#B388EB",
+        variants: ["#FF7B47", "#4CD4E0", "#4CC38A", "#F5C451", "#B388EB", "#EBF3FA"]
       }
     };
 
@@ -1178,7 +1306,14 @@
       co2Volume: 65,
       co2Period: "all",
       hasMeasuredEnergy: false,
-      hasMeasuredCo2: false
+      hasMeasuredCo2: false,
+      simulations: [],
+      activeSimId: null,
+      nextSimId: 1,
+      adaptiveMode: "single",
+      adaptiveBaselineId: null,
+      energyMode: "single",
+      energyBaselineId: null
     };
 
     // Load saved bookmarks from localStorage if available
@@ -1346,18 +1481,16 @@
           }
         }
       }
-      state.daysInYear = 365;
-      state.daysInMonth = [...DAYS_IN_MONTH];
-      state.zonesData = null;
-      state.hasMeasuredEnergy = false;
-      state.hasMeasuredCo2 = false;
-      computeRunningMeanOutdoorTemp(rows, 365);
-      state.data = rows;
-      const optTop = document.getElementById("optTopMetric");
-      if (optTop) {
-        optTop.disabled = true;
-        optTop.textContent = "Top (Operative temp. °C — not in file)";
-      }
+      const dailyTrm = computeRunningMeanOutdoorTemp(rows, 365);
+      const demoZones = {
+        ThermalZone_SouthBedroom: {
+          year: 2010, daysInYear: 365, daysInMonth: [...DAYS_IN_MONTH],
+          dailyTrm, rows, hasTop: false, hasMeasuredEnergy: false, hasMeasuredCo2: false
+        }
+      };
+      state.simulations = [];
+      state.activeSimId = null;
+      finalizeZonesData(demoZones, false, "South Bedroom (Demo)", true);
     }
 
     /*************************************************************************
@@ -1475,9 +1608,223 @@
       return { yearIdx, monthIdx, dayIdx, hourIdx, extIdx, windIdx, zoneEntries };
     }
 
+    function getActiveSim() {
+      return state.simulations.find(s => s.id === state.activeSimId) || state.simulations[0] || null;
+    }
+
+    function getActiveSimName() {
+      const sim = getActiveSim();
+      return sim ? sim.name : state.zoneName;
+    }
+
+    function getSimEntry(sim) {
+      if (!sim || !sim.zonesData) return null;
+      return sim.zonesData[sim.zoneName] || Object.values(sim.zonesData)[0] || null;
+    }
+
+    function getSimColor(idx, themeObj) {
+      const pal = (themeObj && themeObj.variants) || THEMES.nordic.variants;
+      return pal[idx % pal.length];
+    }
+
+    function computeSimQuickMetrics(sim) {
+      const entry = getSimEntry(sim);
+      if (!entry || !entry.rows || !entry.rows.length) return { eui: 0, hLim1: 0 };
+      const en = computeEnergySummaryForData(entry.rows, Boolean(entry.hasMeasuredEnergy));
+      let hLim1 = 0;
+      for (const r of entry.rows) {
+        if (isHourInOccupancy(r) && getTemp(r) > state.limit1) hLim1++;
+      }
+      return { eui: en.eui, hLim1 };
+    }
+
+    function syncCompareControls() {
+      const n = state.simulations.length;
+      const aBtn = document.getElementById("adaptiveCompareBtn");
+      const eBtn = document.getElementById("energyCompareBtn");
+      if (aBtn) aBtn.textContent = `Compare (${n})`;
+      if (eBtn) eBtn.textContent = `Compare (${n})`;
+
+      if (n > 0) {
+        if (!state.simulations.some(s => s.id === state.adaptiveBaselineId)) state.adaptiveBaselineId = state.simulations[0].id;
+        if (!state.simulations.some(s => s.id === state.energyBaselineId)) state.energyBaselineId = state.simulations[0].id;
+      }
+
+      const fillSel = (selId, currentVal) => {
+        const sel = document.getElementById(selId);
+        if (!sel) return;
+        sel.innerHTML = "";
+        state.simulations.forEach(s => {
+          const opt = document.createElement("option");
+          opt.value = s.id;
+          opt.textContent = s.name;
+          sel.appendChild(opt);
+        });
+        if (currentVal !== null && currentVal !== undefined) sel.value = String(currentVal);
+      };
+      fillSel("adaptiveBaselineSelect", state.adaptiveBaselineId);
+      fillSel("energyBaselineSelect", state.energyBaselineId);
+
+      const syncMode = (switchId, mode, wrapId) => {
+        const sw = document.getElementById(switchId);
+        if (sw) {
+          sw.querySelectorAll("button").forEach(b => b.classList.toggle("active", b.getAttribute("data-mode") === mode));
+        }
+        const wrap = document.getElementById(wrapId);
+        if (wrap) wrap.style.display = (mode === "compare" && n > 1) ? "inline-flex" : "none";
+      };
+      syncMode("adaptiveModeSwitch", state.adaptiveMode, "adaptiveBaselineWrap");
+      syncMode("energyModeSwitch", state.energyMode, "energyBaselineWrap");
+      const solarWrap = document.getElementById("energyShowSolarWrap");
+      if (solarWrap) solarWrap.style.display = state.energyMode === "compare" ? "none" : "flex";
+    }
+
+    function startInlineRename(sim, nameEl) {
+      const inp = document.createElement("input");
+      inp.type = "text";
+      inp.className = "sim-rename-input";
+      inp.value = sim.name;
+      nameEl.replaceWith(inp);
+      inp.focus();
+      inp.select();
+
+      let finished = false;
+      const commit = (save) => {
+        if (finished) return;
+        finished = true;
+        if (save) {
+          const next = inp.value.trim();
+          if (next) sim.name = next;
+        }
+        renderSimList();
+        syncCompareControls();
+        updateAll();
+      };
+
+      inp.addEventListener("click", (e) => e.stopPropagation());
+      inp.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); commit(true); }
+        else if (e.key === "Escape") { e.preventDefault(); commit(false); }
+      });
+      inp.addEventListener("blur", () => commit(true));
+    }
+
+    function renderSimList() {
+      const list = document.getElementById("simList");
+      if (!list) return;
+      const t = THEMES[state.theme] || THEMES.nordic;
+      list.innerHTML = "";
+
+      state.simulations.forEach((sim, idx) => {
+        const item = document.createElement("div");
+        item.className = `sim-item${sim.id === state.activeSimId ? " active" : ""}`;
+        const col = getSimColor(idx, t);
+        const m = computeSimQuickMetrics(sim);
+
+        const dot = document.createElement("span");
+        dot.className = "sim-dot";
+        dot.style.background = col;
+
+        const info = document.createElement("div");
+        info.className = "sim-info";
+        const nameEl = document.createElement("div");
+        nameEl.className = "sim-name";
+        nameEl.textContent = sim.name;
+        nameEl.title = `${sim.name} (double-click to rename)`;
+        nameEl.addEventListener("dblclick", (e) => {
+          e.stopPropagation();
+          startInlineRename(sim, nameEl);
+        });
+
+        const metaEl = document.createElement("div");
+        metaEl.className = "sim-meta";
+        metaEl.textContent = `${formatDK(m.eui, 1)} kWh/m² · ${m.hLim1}h >${formatDK(state.limit1, 0)}°C`;
+
+        info.appendChild(nameEl);
+        info.appendChild(metaEl);
+
+        const actions = document.createElement("div");
+        actions.className = "sim-actions";
+
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "sim-icon-btn";
+        editBtn.title = "Rename simulation";
+        editBtn.textContent = "✎";
+        editBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          startInlineRename(sim, nameEl);
+        });
+        actions.appendChild(editBtn);
+
+        if (state.simulations.length > 1) {
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "sim-icon-btn del";
+          delBtn.title = "Remove simulation";
+          delBtn.textContent = "×";
+          delBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            removeSimulation(sim.id);
+          });
+          actions.appendChild(delBtn);
+        }
+
+        item.appendChild(dot);
+        item.appendChild(info);
+        item.appendChild(actions);
+        item.addEventListener("click", () => activateSimulation(sim.id));
+        list.appendChild(item);
+      });
+    }
+
+    function removeSimulation(simId) {
+      if (state.simulations.length <= 1) return;
+      state.simulations = state.simulations.filter(s => s.id !== simId);
+      if (state.activeSimId === simId) {
+        activateSimulation(state.simulations[0].id);
+      } else {
+        renderSimList();
+        syncCompareControls();
+        updateAll();
+      }
+    }
+
+    function activateSimulation(simId, preferTopOnInit = false) {
+      const sim = state.simulations.find(s => s.id === simId) || state.simulations[0];
+      if (!sim) return;
+      state.activeSimId = sim.id;
+      state.zonesData = sim.zonesData;
+      const zoneNames = Object.keys(sim.zonesData || {});
+      const row = document.getElementById("zoneBadgeRow");
+      const disp = document.getElementById("zoneNameDisplay");
+      const sel = document.getElementById("zoneSelect");
+      if (sel && row && disp) {
+        sel.innerHTML = "";
+        if (zoneNames.length > 1) {
+          zoneNames.forEach(zn => {
+            const opt = document.createElement("option");
+            opt.value = zn;
+            opt.textContent = zn;
+            sel.appendChild(opt);
+          });
+          row.style.display = "flex";
+          disp.style.display = "none";
+          sel.style.display = "block";
+        } else {
+          row.style.display = "none";
+          disp.style.display = "";
+          sel.style.display = "none";
+        }
+      }
+      activateZone(sim.zoneName || zoneNames[0], preferTopOnInit);
+    }
+
     function activateZone(zoneName, preferTopOnInit = false) {
       if (!state.zonesData || !state.zonesData[zoneName]) return;
       const entry = state.zonesData[zoneName];
+      const sim = getActiveSim();
+      if (sim) sim.zoneName = zoneName;
       state.zoneName = zoneName;
       state.year = entry.year;
       state.daysInYear = entry.daysInYear;
@@ -1502,42 +1849,40 @@
 
       const disp = document.getElementById("zoneNameDisplay");
       const sel = document.getElementById("zoneSelect");
-      disp.textContent = zoneName;
-      disp.title = zoneName;
+      if (disp) { disp.textContent = zoneName; disp.title = zoneName; }
       if (sel && Object.keys(state.zonesData).length > 1) {
         sel.value = zoneName;
       }
-      document.getElementById("rowCountDisplay").textContent = `${entry.rows.length.toLocaleString('en-US')} hrs`;
       populateInspectorDropdown();
       populatePulseDayDropdown();
+      renderSimList();
+      syncCompareControls();
       updateAll();
     }
 
-    function finalizeZonesData(zonesData, preferTop = false) {
-      state.zonesData = zonesData;
+    function finalizeZonesData(zonesData, preferTop = false, sourceLabel = null, isDemo = false) {
       const zoneNames = Object.keys(zonesData);
-      const disp = document.getElementById("zoneNameDisplay");
-      const sel = document.getElementById("zoneSelect");
-      if (sel) {
-        sel.innerHTML = "";
-        if (zoneNames.length > 1) {
-          zoneNames.forEach(zn => {
-            const opt = document.createElement("option");
-            opt.value = zn;
-            opt.textContent = zn;
-            sel.appendChild(opt);
-          });
-          disp.style.display = "none";
-          sel.style.display = "block";
-        } else {
-          disp.style.display = "";
-          sel.style.display = "none";
-        }
+      const defaultName = (sourceLabel && sourceLabel.trim()) || zoneNames[0] || `Simulation ${state.nextSimId}`;
+      // Replace untouched demo simulation when the user loads their first real file
+      if (!isDemo && state.simulations.length === 1 && state.simulations[0].isDemo) {
+        state.simulations = [];
       }
-      activateZone(zoneNames[0], preferTop);
+      const sim = {
+        id: state.nextSimId++,
+        name: defaultName,
+        isDemo: Boolean(isDemo),
+        zoneName: zoneNames[0],
+        zonesData
+      };
+      state.simulations.push(sim);
+      if (state.simulations.length === 1) {
+        state.adaptiveBaselineId = sim.id;
+        state.energyBaselineId = sim.id;
+      }
+      activateSimulation(sim.id, preferTop);
     }
 
-    function parseBSimText(rawText) {
+    function parseBSimText(rawText, sourceLabel = null) {
       const cleanedText = String(rawText || "").replace(/^\uFEFF/, "");
       const lines = cleanedText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       if (lines.length < 2) {
@@ -1637,7 +1982,7 @@
         zonesData[zName] = { year: rows[0].year || 2010, daysInYear, daysInMonth, dailyTrm, rows, hasTop: zc.topIdx >= 0, hasMeasuredEnergy, hasMeasuredCo2 };
       }
 
-      finalizeZonesData(zonesData, zoneEntries.some(([, zc]) => zc.topIdx >= 0));
+      finalizeZonesData(zonesData, zoneEntries.some(([, zc]) => zc.topIdx >= 0), sourceLabel);
     }
 
     function isBSimG97Buffer(buffer) {
@@ -1647,7 +1992,7 @@
           && bytes[4] === 0x35 && bytes[5] === 0x40 && bytes[6] === 0x40 && bytes[7] === 0x23;
     }
 
-    function parseBSimG97Buffer(buffer) {
+    function parseBSimG97Buffer(buffer, sourceLabel = null) {
       const view = new DataView(buffer);
       const bytes = new Uint8Array(buffer);
       const hdrStart = 839;
@@ -1746,7 +2091,7 @@
         zonesData[zName] = { year: startYear, daysInYear, daysInMonth, dailyTrm, rows, hasTop: zc.topIdx >= 0, hasMeasuredEnergy, hasMeasuredCo2 };
       }
 
-      finalizeZonesData(zonesData, true);
+      finalizeZonesData(zonesData, true, sourceLabel);
     }
 
     /*************************************************************************
@@ -1936,10 +2281,16 @@
     /*************************************************************************
      * 8. CLEAN SVG HEADER BUILDER (STAMP BOX REMOVED PER IMAGE 1)
      *************************************************************************/
-    function buildBoardHeader(title, subtitle, kpis, t) {
+    function buildBoardHeader(title, subtitle, kpis, t, headerTagOverride = null) {
+      const simName = getActiveSimName();
+      const sim = getActiveSim();
+      const multiZone = sim && sim.zonesData && Object.keys(sim.zonesData).length > 1;
+      const tag = headerTagOverride
+        ? headerTagOverride
+        : `BSIM SIMULATION // ${escapeXml(simName.toUpperCase())}${multiZone && simName !== state.zoneName ? ` · ZONE: ${escapeXml(state.zoneName.toUpperCase())}` : ''}`;
       return `
         <g transform="translate(50, 32)">
-          <text x="0" y="0" fill="${t.accent}" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="600" letter-spacing="1.5">BSIM THERMAL SIMULATION // ZONE: ${escapeXml(state.zoneName.toUpperCase())}</text>
+          <text x="0" y="0" fill="${t.accent}" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="600" letter-spacing="1.5">${tag}</text>
           <text x="0" y="24" fill="${t.text}" font-family="'Inter', sans-serif" font-size="20" font-weight="600" letter-spacing="-0.4">${title}</text>
           <text x="0" y="42" fill="${t.muted}" font-family="'Inter', sans-serif" font-size="11.5">${subtitle}</text>
           <line x1="0" y1="56" x2="1100" y2="56" stroke="${t.grid}" stroke-width="1"/>
@@ -2763,37 +3114,409 @@
     }
 
     /*************************************************************************
-     * 12. VISUALIZATION 4: ADAPTIVE THERMAL COMFORT (EXCEEDANCES PER CAT.)
+     * 12. VISUALIZATION 4: ADAPTIVE THERMAL COMFORT (SINGLE & COMPARISON)
      *************************************************************************/
-    function renderAdaptiveSVG(kpis, t) {
-      const W = 1200, H = 740;
+    function getActiveAdaptiveCats(t) {
+      const all = [
+        { key: "cat1", show: state.showCat1, code: "Cat. I",   label: "CATEGORY I",   sub: "Outside θc -3K to +2K", rule: "> +2K / < -3K", col: t.cat2,    bandCol: t.cat1 },
+        { key: "cat2", show: state.showCat2, code: "Cat. II",  label: "CATEGORY II",  sub: "Outside θc -4K to +3K", rule: "> +3K / < -4K", col: t.cat3,    bandCol: t.cat2 },
+        { key: "cat3", show: state.showCat3, code: "Cat. III", label: "CATEGORY III", sub: "Outside θc -5K to +4K", rule: "> +4K / < -5K", col: t.ramp[6], bandCol: t.cat3 }
+      ];
+      const active = all.filter(c => c.show);
+      return active.length ? active : [all[1]];
+    }
 
-      let filtered = state.data;
+    function filterAdaptiveRows(rows) {
+      let filtered = rows;
       let periodDesc = "Active adaptive season (Θrm ≥ 10 °C)";
       if (state.adaptivePeriod === "active") {
-        filtered = state.data.filter(r => r.trm >= 10.0);
+        filtered = rows.filter(r => r.trm >= 10.0);
         if (filtered.length < 24) {
-          const summerFallback = state.data.filter(r => r.month >= 5 && r.month <= 9);
+          const summerFallback = rows.filter(r => r.month >= 5 && r.month <= 9);
           if (summerFallback.length > 0) {
             filtered = summerFallback;
             periodDesc = "Active adaptive season (May–Sep fallback)";
           } else {
-            filtered = state.data;
+            filtered = rows;
             periodDesc = "Available period (no hours with Θrm ≥ 10 °C)";
           }
         }
       } else if (state.adaptivePeriod === "summer") {
-        filtered = state.data.filter(r => r.month >= 6 && r.month <= 8);
+        filtered = rows.filter(r => r.month >= 6 && r.month <= 8);
         periodDesc = "Summer months (Jun–Aug)";
       } else {
         periodDesc = "Full year (Jan–Dec)";
       }
+      return { filtered, periodDesc };
+    }
+
+    function evaluateAdaptiveForRows(rows) {
+      const { filtered, periodDesc } = filterAdaptiveRows(rows);
+      let overCat1 = 0, underCat1 = 0;
+      let overCat2 = 0, underCat2 = 0;
+      let overCat3 = 0, underCat3 = 0;
+      let inCat1 = 0, inCat2Only = 0, inCat3Only = 0, outCat3 = 0;
+      let totalEval = 0, maxTemp = -Infinity, minTemp = Infinity;
+      const dayMap = new Map();
+
+      for (const r of filtered) {
+        if (!dayMap.has(r.doy)) {
+          dayMap.set(r.doy, { doy: r.doy, month: r.month, day: r.day, trm: r.trm, sum: 0, cnt: 0, max: -Infinity });
+        }
+        const inOcc = isHourInOccupancy(r);
+        if (state.maskNonOcc && !inOcc) continue;
+        const temp = getTemp(r);
+        const lim = getAdaptiveLimits(r.trm);
+        totalEval++;
+        if (temp > maxTemp) maxTemp = temp;
+        if (temp < minTemp) minTemp = temp;
+
+        const dObj = dayMap.get(r.doy);
+        dObj.sum += temp;
+        dObj.cnt++;
+        if (temp > dObj.max) dObj.max = temp;
+
+        const fail1 = temp > lim.cat1High || temp < lim.cat1Low;
+        const fail2 = temp > lim.cat2High || temp < lim.cat2Low;
+        const fail3 = temp > lim.cat3High || temp < lim.cat3Low;
+        if (temp > lim.cat1High) overCat1++;
+        if (temp < lim.cat1Low)  underCat1++;
+        if (temp > lim.cat2High) overCat2++;
+        if (temp < lim.cat2Low)  underCat2++;
+        if (temp > lim.cat3High) overCat3++;
+        if (temp < lim.cat3Low)  underCat3++;
+
+        if (!fail1) inCat1++;
+        else if (!fail2) inCat2Only++;
+        else if (!fail3) inCat3Only++;
+        else outCat3++;
+      }
+
+      const daily = Array.from(dayMap.values()).sort((a, b) => a.doy - b.doy).map(d => ({
+        ...d,
+        mean: d.cnt ? d.sum / d.cnt : null
+      }));
+      return {
+        filtered, periodDesc, daily, totalEval,
+        overCat1, underCat1, failCat1: overCat1 + underCat1,
+        overCat2, underCat2, failCat2: overCat2 + underCat2,
+        overCat3, underCat3, failCat3: overCat3 + underCat3,
+        inCat1, inCat2Only, inCat3Only, outCat3,
+        maxTemp: maxTemp === -Infinity ? 0 : maxTemp,
+        minTemp: minTemp === Infinity ? 0 : minTemp
+      };
+    }
+
+    function renderAdaptiveCompareSVG(kpis, t) {
+      const W = 1200, H = 820;
+      const sims = state.simulations;
+      const activeCats = getActiveAdaptiveCats(t);
+      const catsLabel = activeCats.map(c => c.code.toUpperCase()).join(", ");
+      const primaryCat = activeCats.find(c => c.key === "cat2") || activeCats[activeCats.length - 1];
+      const failKeyFor = (k) => k === "cat1" ? "failCat1" : (k === "cat2" ? "failCat2" : "failCat3");
+      const primaryFailKey = failKeyFor(primaryCat.key);
+
+      if (!sims.length) return "";
+      const evals = sims.map((sim, idx) => {
+        const entry = getSimEntry(sim);
+        const rows = entry ? entry.rows : [];
+        return { sim, idx, col: getSimColor(idx, t), ev: evaluateAdaptiveForRows(rows) };
+      });
+
+      const baseItem = evals.find(e => e.sim.id === state.adaptiveBaselineId) || evals[0];
+      const periodDesc = baseItem.ev.periodDesc;
+      const occDesc = `${String(state.occStart).padStart(2,'0')}–${String(state.occEnd).padStart(2,'0')}${state.weekdaysOnly ? ' Mon–Fri' : ''}`;
+
+      // Build shared timeline from baseline (or union of days across simulations)
+      const dayLookup = new Map();
+      evals.forEach(item => {
+        item.ev.daily.forEach(d => {
+          if (!dayLookup.has(d.doy)) dayLookup.set(d.doy, { doy: d.doy, month: d.month, day: d.day, trm: d.trm });
+        });
+      });
+      const uniqueDays = Array.from(dayLookup.values()).sort((a, b) => a.doy - b.doy);
+      const numDays = Math.max(1, uniqueDays.length);
+      const doyToIdx = new Map();
+      uniqueDays.forEach((d, i) => doyToIdx.set(d.doy, i));
+
+      // =========================================================================
+      // PANEL A: DAILY OCCUPIED MEAN TRAJECTORIES VS COMFORT ENVELOPE (TOP)
+      // =========================================================================
+      const tX = 76, tY = 142, tW = 1020, tH = 250;
+      let minVal = 17, maxVal = 29;
+      uniqueDays.forEach(d => {
+        const lim = getAdaptiveLimits(d.trm);
+        if (state.showCat3) { minVal = Math.min(minVal, lim.cat3Low); maxVal = Math.max(maxVal, lim.cat3High); }
+        if (state.showCat2) { minVal = Math.min(minVal, lim.cat2Low); maxVal = Math.max(maxVal, lim.cat2High); }
+        if (state.showCat1) { minVal = Math.min(minVal, lim.cat1Low); maxVal = Math.max(maxVal, lim.cat1High); }
+      });
+      evals.forEach(item => {
+        item.ev.daily.forEach(d => {
+          if (d.mean !== null) {
+            minVal = Math.min(minVal, d.mean);
+            maxVal = Math.max(maxVal, d.mean);
+          }
+        });
+      });
+      const yMin = Math.min(16, Math.floor(minVal - 1));
+      const yMax = Math.max(30, Math.ceil(maxVal + 1));
+      const mapY = (val) => tY + tH - ((Math.max(yMin, Math.min(yMax, val)) - yMin) / Math.max(1, yMax - yMin)) * tH;
+      const mapX = (doy) => tX + (((doyToIdx.get(doy) ?? 0) + 0.5) / numDays) * tW;
+
+      let cat1Top = [], cat1Bot = [], cat2Top = [], cat2Bot = [], cat3Top = [], cat3Bot = [], tcLine = [];
+      uniqueDays.forEach((d, idx) => {
+        const x = +(tX + ((idx + 0.5) / numDays) * tW).toFixed(1);
+        const lim = getAdaptiveLimits(d.trm);
+        tcLine.push(`${x},${mapY(lim.tc).toFixed(1)}`);
+        cat1Top.push(`${x},${mapY(lim.cat1High).toFixed(1)}`); cat1Bot.unshift(`${x},${mapY(lim.cat1Low).toFixed(1)}`);
+        cat2Top.push(`${x},${mapY(lim.cat2High).toFixed(1)}`); cat2Bot.unshift(`${x},${mapY(lim.cat2Low).toFixed(1)}`);
+        cat3Top.push(`${x},${mapY(lim.cat3High).toFixed(1)}`); cat3Bot.unshift(`${x},${mapY(lim.cat3Low).toFixed(1)}`);
+      });
+      const lastLim = getAdaptiveLimits((uniqueDays[uniqueDays.length - 1] || { trm: 15 }).trm);
+
+      let gridA = "";
+      const yStep = (yMax - yMin) > 20 ? 4 : 2;
+      for (let tv = Math.ceil((yMin + 0.01) / yStep) * yStep; tv <= yMax; tv += yStep) {
+        const y = +mapY(tv).toFixed(1);
+        gridA += `
+          <line x1="${tX}" y1="${y}" x2="${tX + tW}" y2="${y}" stroke="${t.grid}" stroke-width="0.6" stroke-dasharray="3,3"/>
+          <text x="${tX - 8}" y="${y + 3}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5">${tv}°C</text>
+        `;
+      }
+      let lastM = -1, lastLX = -999;
+      uniqueDays.forEach((d, idx) => {
+        if (d.month !== lastM) {
+          lastM = d.month;
+          const x = +(tX + (idx / numDays) * tW).toFixed(1);
+          gridA += `<line x1="${x}" y1="${tY}" x2="${x}" y2="${tY + tH}" stroke="${t.grid}" stroke-width="0.9"/>`;
+          if (x - lastLX >= 28) {
+            gridA += `<text x="${x + 5}" y="${tY + tH + 15}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="600">${MONTH_NAMES[d.month - 1]}</text>`;
+            lastLX = x;
+          }
+        }
+      });
+
+      let simCurvesSvg = "";
+      let legendA = "";
+      let legX = 0;
+      evals.forEach(item => {
+        const pts = item.ev.daily.filter(d => d.mean !== null).map(d => `${mapX(d.doy).toFixed(1)},${mapY(d.mean).toFixed(1)}`);
+        const isBase = item.sim.id === baseItem.sim.id;
+        if (pts.length > 1) {
+          simCurvesSvg += `<polyline points="${pts.join(" ")}" fill="none" stroke="${item.col}" stroke-width="${isBase ? 2.4 : 1.9}" stroke-linejoin="round" opacity="0.92"/>`;
+        }
+        const shortName = item.sim.name.length > 20 ? item.sim.name.slice(0, 19) + "…" : item.sim.name;
+        legendA += `
+          <line x1="${legX}" y1="-1" x2="${legX + 14}" y2="-1" stroke="${item.col}" stroke-width="${isBase ? 2.6 : 2}"/>
+          <text x="${legX + 18}" y="3" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="${isBase ? '700' : '500'}">${escapeXml(shortName)}${isBase && sims.length > 1 ? ' (REF)' : ''}</text>
+        `;
+        legX += Math.max(92, (shortName.length + (isBase && sims.length > 1 ? 6 : 0)) * 5.6 + 26);
+      });
+
+      // =========================================================================
+      // PANEL B: COMPLIANCE DISTRIBUTION BARS PER SIMULATION (BOTTOM LEFT)
+      // =========================================================================
+      const bX = 50, bY = 456, bW = 535, bH = 222;
+      const shownSims = evals.slice(0, 6);
+      const rowStepB = Math.min(34, Math.floor(158 / Math.max(1, shownSims.length)));
+      let barsBSvg = "";
+      shownSims.forEach((item, i) => {
+        const ry = 42 + i * rowStepB;
+        const tot = Math.max(1, item.ev.totalEval);
+        const barX = 165, barW = 285;
+        const p1 = item.ev.inCat1 / tot;
+        const p2 = item.ev.inCat2Only / tot;
+        const p3 = item.ev.inCat3Only / tot;
+        const p4 = item.ev.outCat3 / tot;
+        const w1 = p1 * barW, w2 = p2 * barW, w3 = p3 * barW, w4 = p4 * barW;
+        const compPct = ((1 - item.ev[primaryFailKey] / tot) * 100);
+        const dispName = item.sim.name.length > 21 ? item.sim.name.slice(0, 20) + "…" : item.sim.name;
+
+        barsBSvg += `
+          <circle cx="22" cy="${ry + 6}" r="3.5" fill="${item.col}"/>
+          <text x="32" y="${ry + 10}" fill="${t.text}" font-family="'Inter', sans-serif" font-size="10" font-weight="${item.sim.id === baseItem.sim.id ? '700' : '500'}">${escapeXml(dispName)}</text>
+          <rect x="${barX}" y="${ry}" width="${barW}" height="12" rx="2" fill="${t.grid}"/>
+          ${w1 > 0.5 ? `<rect x="${barX}" y="${ry}" width="${w1.toFixed(1)}" height="12" fill="${t.cat1}"/>` : ''}
+          ${w2 > 0.5 ? `<rect x="${(barX + w1).toFixed(1)}" y="${ry}" width="${w2.toFixed(1)}" height="12" fill="${t.cat2}"/>` : ''}
+          ${w3 > 0.5 ? `<rect x="${(barX + w1 + w2).toFixed(1)}" y="${ry}" width="${w3.toFixed(1)}" height="12" fill="${t.cat3}"/>` : ''}
+          ${w4 > 0.5 ? `<rect x="${(barX + w1 + w2 + w3).toFixed(1)}" y="${ry}" width="${w4.toFixed(1)}" height="12" fill="${t.ramp[6]}"/>` : ''}
+          <text x="${bW - 18}" y="${ry + 10}" text-anchor="end" fill="${compPct >= 95 ? t.ok : t.text}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="700">${formatDK(compPct, 1)}%</text>
+        `;
+      });
+
+      // =========================================================================
+      // PANEL C: COMPARISON MATRIX VS REFERENCE (BOTTOM RIGHT)
+      // =========================================================================
+      const cX = 615, cY = 456, cW = 535, cH = 222;
+      const baseFail = baseItem.ev[primaryFailKey];
+      const colPositions = activeCats.length === 1
+        ? [315]
+        : (activeCats.length === 2 ? [255, 330] : [225, 288, 351]);
+      let tblHdrC = `<text x="18" y="26" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">SIMULATION</text>`;
+      activeCats.forEach((ac, ci) => {
+        tblHdrC += `<text x="${colPositions[ci]}" y="26" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">&gt; ${ac.code.toUpperCase()}</text>`;
+      });
+      tblHdrC += `
+        <text x="422" y="26" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">PEAK</text>
+        <text x="${cW - 18}" y="26" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">Δ ${primaryCat.code.toUpperCase()}</text>
+        <line x1="18" y1="34" x2="${cW - 18}" y2="34" stroke="${t.grid}" stroke-width="1"/>
+      `;
+
+      let tblRowsC = "";
+      const rowStepC = Math.min(28, Math.floor(156 / Math.max(1, shownSims.length)));
+      shownSims.forEach((item, i) => {
+        const ry = 54 + i * rowStepC;
+        const isBase = item.sim.id === baseItem.sim.id;
+        const diff = item.ev[primaryFailKey] - baseFail;
+        const diffTxt = isBase ? "REF" : `${diff > 0 ? '+' : ''}${diff} h`;
+        const diffCol = isBase ? t.muted : (diff <= 0 ? t.ok : t.cat3);
+        const dispName = item.sim.name.length > 22 ? item.sim.name.slice(0, 21) + "…" : item.sim.name;
+
+        tblRowsC += `
+          <circle cx="22" cy="${ry - 3}" r="3.2" fill="${item.col}"/>
+          <text x="32" y="${ry}" fill="${t.text}" font-family="'Inter', sans-serif" font-size="10" font-weight="${isBase ? '700' : '500'}">${escapeXml(dispName)}</text>
+          ${activeCats.map((ac, ci) => `<text x="${colPositions[ci]}" y="${ry}" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="600">${item.ev[failKeyFor(ac.key)]} h</text>`).join("")}
+          <text x="422" y="${ry}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5">${formatDK(item.ev.maxTemp, 1)}°</text>
+          <text x="${cW - 18}" y="${ry}" text-anchor="end" fill="${diffCol}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="700">${diffTxt}</text>
+        `;
+      });
+
+      // =========================================================================
+      // BOTTOM KPI STRIP
+      // =========================================================================
+      const bestItem = evals.reduce((best, cur) => (cur.ev[primaryFailKey] < best.ev[primaryFailKey] ? cur : best), evals[0]);
+      const bestDelta = bestItem.ev[primaryFailKey] - baseFail;
+      const minPeak = Math.min(...evals.map(e => e.ev.maxTemp));
+      const maxPeak = Math.max(...evals.map(e => e.ev.maxTemp));
+      const kpiStripItems = [
+        {
+          label: `BEST COMFORT (${primaryCat.code.toUpperCase()})`,
+          value: bestItem.sim.name.length > 18 ? bestItem.sim.name.slice(0, 17) + "…" : bestItem.sim.name,
+          sub: `${bestItem.ev[primaryFailKey]} h non-compliant (${formatDK((1 - bestItem.ev[primaryFailKey] / Math.max(1, bestItem.ev.totalEval)) * 100, 1)}% OK)`,
+          col: bestItem.col
+        },
+        {
+          label: `BEST GAIN VS. REF`,
+          value: sims.length > 1 ? `${bestDelta > 0 ? '+' : ''}${bestDelta} h` : "ADD 2ND RUN",
+          sub: sims.length > 1 ? `Compared vs. ${baseItem.sim.name}` : "Drop another BSim file to compare",
+          col: bestDelta <= 0 ? t.ok : t.cat3
+        },
+        {
+          label: "PEAK TEMP. SPREAD",
+          value: `${formatDK(minPeak, 1)} – ${formatDK(maxPeak, 1)} °C`,
+          sub: `Across ${sims.length} simulation${sims.length > 1 ? 's' : ''} (${state.tempMetric.toUpperCase()})`,
+          col: t.text
+        },
+        {
+          label: "EXPORTED INTERVALS",
+          value: catsLabel,
+          sub: `${state.showOptimum ? 'θc ON · ' : ''}${occDesc} · ${state.adaptivePeriod.toUpperCase()}`,
+          col: t.accent
+        }
+      ];
+
+      let reportKpiSvg = "";
+      kpiStripItems.forEach((item, idx) => {
+        const kx = 50 + idx * 282;
+        reportKpiSvg += `
+          <g transform="translate(${kx}, 714)">
+            ${idx > 0 ? `<line x1="-18" y1="2" x2="-18" y2="54" stroke="${t.grid}" stroke-width="1"/>` : ''}
+            <text x="0" y="10" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600" letter-spacing="0.6">${item.label}</text>
+            <text x="0" y="35" fill="${item.col}" font-family="'Inter', sans-serif" font-size="18.5" font-weight="700" letter-spacing="-0.4">${escapeXml(item.value)}</text>
+            <text x="0" y="52" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5">${escapeXml(item.sub)}</text>
+          </g>
+        `;
+      });
+
+      return `
+        <svg id="exportedSvg" class="main-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+          <rect width="${W}" height="${H}" fill="${t.bg}"/>
+          ${buildBoardHeader(
+            `04 // ADAPTIVE COMFORT COMPARISON — ${sims.length} SIMULATION${sims.length > 1 ? 'S' : ''} (${catsLabel})`,
+            `DS/EN 16798-1 daily mean thermal trajectories & compliance matrix vs. ${baseItem.sim.name} (${periodDesc} · Occ. ${occDesc})`,
+            kpis, t,
+            `BSIM MULTI-SIMULATION COMPARISON // ${sims.length} VARIANT${sims.length > 1 ? 'S' : ''} · REF: ${escapeXml(baseItem.sim.name.toUpperCase())}`
+          )}
+
+          <!-- PANEL A: MULTI-SIMULATION TRAJECTORIES -->
+          <g>
+            <text x="50" y="114" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">A // DAILY OCCUPIED MEAN TEMPERATURE TRAJECTORIES VS. DS/EN 16798-1</text>
+            <g transform="translate(50, 130)">${legendA}</g>
+            <rect x="${tX}" y="${tY}" width="${tW}" height="${tH}" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
+            ${gridA}
+
+            ${state.showCat3 ? `
+              <polyline points="${cat3Top.join(" ")}" fill="none" stroke="${t.cat3}" stroke-width="1.2" stroke-dasharray="6,3" opacity="0.75"/>
+              <polyline points="${[...cat3Bot].reverse().join(" ")}" fill="none" stroke="${t.cat3}" stroke-width="1.1" stroke-dasharray="6,3" opacity="0.75"/>
+              <text x="${tX + tW + 6}" y="${mapY(lastLim.cat3High) + 3}" fill="${t.cat3}" font-family="'JetBrains Mono', monospace" font-size="8">Cat.III +4K</text>
+              <text x="${tX + tW + 6}" y="${mapY(lastLim.cat3Low) + 3}" fill="${t.cat3}" font-family="'JetBrains Mono', monospace" font-size="8">Cat.III -5K</text>
+            ` : ''}
+            ${state.showCat2 ? `
+              <polyline points="${cat2Top.join(" ")}" fill="none" stroke="${t.cat2}" stroke-width="1.3" stroke-dasharray="4,2" opacity="0.85"/>
+              <polyline points="${[...cat2Bot].reverse().join(" ")}" fill="none" stroke="${t.cat2}" stroke-width="1.2" stroke-dasharray="4,2" opacity="0.85"/>
+              <text x="${tX + tW + 6}" y="${mapY(lastLim.cat2High) + 3}" fill="${t.cat2}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="600">Cat.II +3K</text>
+              <text x="${tX + tW + 6}" y="${mapY(lastLim.cat2Low) + 3}" fill="${t.cat2}" font-family="'JetBrains Mono', monospace" font-size="8">Cat.II -4K</text>
+            ` : ''}
+            ${state.showCat1 ? `
+              <polyline points="${cat1Top.join(" ")}" fill="none" stroke="${t.cat1}" stroke-width="1.3" opacity="0.85"/>
+              <polyline points="${[...cat1Bot].reverse().join(" ")}" fill="none" stroke="${t.cat1}" stroke-width="1.2" opacity="0.85"/>
+              <text x="${tX + tW + 6}" y="${mapY(lastLim.cat1High) + 3}" fill="${t.cat1}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="600">Cat.I +2K</text>
+              <text x="${tX + tW + 6}" y="${mapY(lastLim.cat1Low) + 3}" fill="${t.cat1}" font-family="'JetBrains Mono', monospace" font-size="8">Cat.I -3K</text>
+            ` : ''}
+            ${state.showOptimum ? `
+              <polyline points="${tcLine.join(" ")}" fill="none" stroke="${t.muted}" stroke-width="1.2" stroke-dasharray="3,3"/>
+              <text x="${tX + tW + 6}" y="${mapY(lastLim.tc) + 3}" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">θc Opt.</text>
+            ` : ''}
+
+            ${simCurvesSvg}
+            <rect x="${tX}" y="${tY}" width="${tW}" height="${tH}" fill="none" stroke="${t.text}" stroke-width="0.8"/>
+          </g>
+
+          <!-- PANEL B: COMPLIANCE DISTRIBUTION PER SIMULATION -->
+          <g transform="translate(${bX}, ${bY})">
+            <text x="0" y="-12" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">B // COMPLIANCE DISTRIBUTION (% IN ${primaryCat.code.toUpperCase()})</text>
+            <rect x="0" y="0" width="${bW}" height="${bH}" rx="4" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
+            <g transform="translate(18, 22)">
+              <rect x="0" y="-6" width="9" height="7" fill="${t.cat1}"/><text x="12" y="1" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="7.5">Cat. I</text>
+              <rect x="52" y="-6" width="9" height="7" fill="${t.cat2}"/><text x="64" y="1" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="7.5">Cat. II</text>
+              <rect x="110" y="-6" width="9" height="7" fill="${t.cat3}"/><text x="122" y="1" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="7.5">Cat. III</text>
+              <rect x="172" y="-6" width="9" height="7" fill="${t.ramp[6]}"/><text x="184" y="1" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="7.5">Outside Cat. III</text>
+            </g>
+            ${barsBSvg}
+            <text x="18" y="${bH - 12}" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">Right column shows total occupied hours compliant with ${primaryCat.code} (target ≥ 95%).</text>
+          </g>
+
+          <!-- PANEL C: COMPARISON MATRIX VS REFERENCE -->
+          <g transform="translate(${cX}, ${cY})">
+            <text x="0" y="-12" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">C // NON-COMPLIANT HOURS VS. ${escapeXml(baseItem.sim.name.toUpperCase())}</text>
+            <rect x="0" y="0" width="${cW}" height="${cH}" rx="4" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
+            ${tblHdrC}
+            ${tblRowsC}
+            <text x="18" y="${cH - 12}" fill="${t.muted}" font-family="'Inter', sans-serif" font-size="9">DS/EN 16798-1:2019 · Negative Δ indicates fewer non-compliant hours than reference.</text>
+          </g>
+
+          <!-- BOTTOM KPI STRIP -->
+          <line x1="50" y1="698" x2="1150" y2="698" stroke="${t.grid}" stroke-width="1"/>
+          ${reportKpiSvg}
+        </svg>
+      `;
+    }
+
+    function renderAdaptiveSVG(kpis, t) {
+      if (state.adaptiveMode === "compare") {
+        return renderAdaptiveCompareSVG(kpis, t);
+      }
+
+      const W = 1200, H = 740;
+      const activeCats = getActiveAdaptiveCats(t);
+      const catsLabel = activeCats.map(c => c.code.toUpperCase()).join(", ");
+      const { filtered, periodDesc } = filterAdaptiveRows(state.data);
 
       if (filtered.length === 0) {
         return `
           <svg id="exportedSvg" class="main-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
             <rect width="${W}" height="${H}" fill="${t.bg}"/>
-            ${buildBoardHeader("04 // ADAPTIVE THERMAL COMFORT — DS/EN 16798-1 (CAT. I, II & III HIGH/LOW)", periodDesc, kpis, t)}
+            ${buildBoardHeader(`04 // ADAPTIVE THERMAL COMFORT — DS/EN 16798-1 (${catsLabel})`, periodDesc, kpis, t)}
             <rect x="80" y="135" width="1040" height="460" rx="6" fill="${t.cardBg}" stroke="${t.grid}"/>
             <text x="600" y="365" text-anchor="middle" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="600">No data in file for the selected adaptive period</text>
           </svg>
@@ -2934,16 +3657,20 @@
       const lastD = uniqueDays[uniqueDays.length - 1] || { trm: 15 };
       const lastLim = getAdaptiveLimits(lastD.trm);
 
-      // Bottom Left: Visual Bar Chart of Exceedance Hours (Over High vs. Under Low per Category)
+      // Bottom Left: Visual Bar Chart of Exceedance Hours (only checked categories!)
       const sX = 80, sY = 485, sW = 500, sH = 215;
       const tot = Math.max(1, totalEval);
-      const maxEx = Math.max(20, overCat1 + underCat1, overCat2 + underCat2, overCat3 + underCat3);
-
-      const barCats = [
-        { label: "CATEGORY I", sub: "Outside θc -3K to +2K", over: overCat1, under: underCat1, col: t.cat2 },
-        { label: "CATEGORY II", sub: "Outside θc -4K to +3K", over: overCat2, under: underCat2, col: t.cat3 },
-        { label: "CATEGORY III", sub: "Outside θc -5K to +4K", over: overCat3, under: underCat3, col: t.ramp[6] }
-      ];
+      const catDataMap = {
+        cat1: { over: overCat1, under: underCat1 },
+        cat2: { over: overCat2, under: underCat2 },
+        cat3: { over: overCat3, under: underCat3 }
+      };
+      const barCats = activeCats.map(ac => ({
+        ...ac,
+        over: catDataMap[ac.key].over,
+        under: catDataMap[ac.key].under
+      }));
+      const maxEx = Math.max(20, ...barCats.map(bc => bc.over + bc.under));
 
       let exBarsSvg = "";
       barCats.forEach((bc, idx) => {
@@ -2964,21 +3691,33 @@
         `;
       });
 
-      // Bottom Right: Detailed Exceedance Table (Only showing hours that DO NOT comply)
+      const tableRowsSvg = barCats.map((bc, idx) => {
+        const ry = 33 + idx * 38;
+        const totalFail = bc.over + bc.under;
+        return `
+          <rect x="0" y="${ry - 9}" width="10" height="10" rx="2" fill="${bc.col}"/>
+          <text x="18" y="${ry}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">${bc.code} (${bc.rule})</text>
+          <text x="245" y="${ry}" text-anchor="end" fill="${bc.col}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">${bc.over} h</text>
+          <text x="355" y="${ry}" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5">${bc.under} h</text>
+          <text x="490" y="${ry}" text-anchor="end" fill="${bc.col}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">${totalFail} h (${((totalFail / tot) * 100).toFixed(1)}%)</text>
+        `;
+      }).join("");
+
+      // Bottom Right: Detailed Exceedance Table (Only showing active categories)
       const bX = 610, bY = 485, bW = 530, bH = 215;
 
       return `
         <svg id="exportedSvg" class="main-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
           <rect width="${W}" height="${H}" fill="${t.bg}"/>
           ${buildBoardHeader(
-            "04 // ADAPTIVE THERMAL COMFORT — DS/EN 16798-1 (CAT. I, II & III HIGH/LOW)",
-            `All indoor temperature hours plotted against dynamic comfort limits with exceedance breakdown (${periodDesc})`,
+            `04 // ADAPTIVE THERMAL COMFORT — DS/EN 16798-1 (${catsLabel})`,
+            `All indoor temperature hours plotted against selected comfort intervals (${periodDesc}${state.showOptimum ? ' · θc Optimum ON' : ''})`,
             kpis, t
           )}
 
           <!-- TOP: CHRONOLOGICAL PERIOD PLOT -->
           <g>
-            <text x="${tX}" y="${tY - 10}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">A // CHRONOLOGICAL PROFILE — THERMAL OPTIMUM (θc) &amp; CATEGORY I, II, III (HIGH / LOW)</text>
+            <text x="${tX}" y="${tY - 10}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">A // CHRONOLOGICAL PROFILE — ${state.showOptimum ? 'THERMAL OPTIMUM (θc) &amp; ' : ''}${catsLabel} (HIGH / LOW)</text>
             <rect x="${tX}" y="${tY}" width="${tW}" height="${tH}" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
             ${topGrid}
 
@@ -3036,28 +3775,7 @@
               <text x="355" y="0" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="600">BELOW LOW</text>
               <text x="490" y="0" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="600">NON-COMPLIANT</text>
               <line x1="0" y1="10" x2="490" y2="10" stroke="${t.grid}" stroke-width="1"/>
-
-              <!-- Row 1: Cat I -->
-              <rect x="0" y="24" width="10" height="10" rx="2" fill="${t.cat2}"/>
-              <text x="18" y="33" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">Cat. I (&gt; +2K / &lt; -3K)</text>
-              <text x="245" y="33" text-anchor="end" fill="${t.cat2}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">${overCat1} h</text>
-              <text x="355" y="33" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5">${underCat1} h</text>
-              <text x="490" y="33" text-anchor="end" fill="${t.cat2}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">${overCat1 + underCat1} h (${(((overCat1 + underCat1) / tot) * 100).toFixed(1)}%)</text>
-
-              <!-- Row 2: Cat II -->
-              <rect x="0" y="62" width="10" height="10" rx="2" fill="${t.cat3}"/>
-              <text x="18" y="71" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">Cat. II (&gt; +3K / &lt; -4K)</text>
-              <text x="245" y="71" text-anchor="end" fill="${t.cat3}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">${overCat2} h</text>
-              <text x="355" y="71" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5">${underCat2} h</text>
-              <text x="490" y="71" text-anchor="end" fill="${t.cat3}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">${overCat2 + underCat2} h (${(((overCat2 + underCat2) / tot) * 100).toFixed(1)}%)</text>
-
-              <!-- Row 3: Cat III -->
-              <rect x="0" y="100" width="10" height="10" rx="2" fill="${t.ramp[6]}"/>
-              <text x="18" y="109" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">Cat. III (&gt; +4K / &lt; -5K)</text>
-              <text x="245" y="109" text-anchor="end" fill="${t.ramp[6]}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">${overCat3} h</text>
-              <text x="355" y="109" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5">${underCat3} h</text>
-              <text x="490" y="109" text-anchor="end" fill="${t.ramp[6]}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">${overCat3 + underCat3} h (${(((overCat3 + underCat3) / tot) * 100).toFixed(1)}%)</text>
-
+              ${tableRowsSvg}
               <line x1="0" y1="128" x2="490" y2="128" stroke="${t.grid}" stroke-width="1"/>
               <text x="0" y="150" fill="${t.muted}" font-family="'Inter', sans-serif" font-size="9.5">DS/EN 16798-1:2019: θc = 0.33 · θrm + 18.8 °C (Allowed deviation: ±5% of occupied time)</text>
             </g>
@@ -3276,10 +3994,10 @@
     /*************************************************************************
      * 13B. VISUALIZATION 6: ENERGY USE & ARCHITECTURAL DEMAND BOARD
      *************************************************************************/
-    function computeEnergySummary() {
+    function computeEnergySummaryForData(rows, measuredFlag) {
       const area = Math.max(5, Number(state.energyArea) || 24);
       const vol = Math.max(10, Number(state.co2Volume) || Math.round(area * 2.7));
-      const measured = Boolean(state.hasMeasuredEnergy);
+      const measured = Boolean(measuredFlag);
       const monthly = Array.from({ length: 12 }, (_, idx) => ({
         month: idx + 1, heat: 0, cool: 0, light: 0, equip: 0, fan: 0, solar: 0,
         extSum: 0, airSum: 0, count: 0
@@ -3288,7 +4006,7 @@
       let winterTotal = 0, summerTotal = 0;
       let peakHourKw = 0, peakHourRow = null;
 
-      for (const r of state.data) {
+      for (const r of rows) {
         const mIdx = (r.month || 1) - 1;
         if (mIdx < 0 || mIdx > 11) continue;
         const inOcc = isHourInOccupancy(r);
@@ -3311,13 +4029,11 @@
           const intGainKw = (inOcc ? 0.0040 : 0.0010) * area;
           const rawHeat = isSummerOff || temp > 22.8 ? 0 : Math.max(0, uaLossKw + ventLossKw - sunKw * 0.80 - intGainKw);
           qHeat = rawHeat;
-          // Naturally ventilated Nordic rooms stay passive unless sealed & hot
           qCool = (temp > state.limit2 + 0.5 && (r.air || 0) < 0.8) ? (0.010 * area * (temp - state.limit2)) : 0;
           const needsLight = inOcc && sunKw < 0.05 && (r.hour <= 7 || (r.hour >= 18 && r.hour <= 22));
           qLight = needsLight ? 0.0022 * area : 0;
           const isActiveHr = inOcc && (r.hour >= 7 && r.hour <= 23);
           qEquip = (isActiveHr ? 0.0011 : 0.0003) * area;
-          // Mechanical baseline ventilation SFP 0.28 W/(m3/h); excess summer ACH is passive window airing
           qFan = (0.28 * vol * Math.min(r.air || 0.45, 0.55)) / 1000;
         }
 
@@ -3354,7 +4070,7 @@
       });
 
       const peakMonth = monthly.reduce((best, m) => (m.total > best.total ? m : best), monthly[0]);
-      const avgAir = state.data.length ? state.data.reduce((s, r) => s + (r.air || 0), 0) / state.data.length : 0;
+      const avgAir = rows.length ? rows.reduce((s, r) => s + (r.air || 0), 0) / rows.length : 0;
       return {
         area, vol, measured, monthly, totals,
         eui: totals.total / area,
@@ -3363,7 +4079,343 @@
       };
     }
 
+    function computeEnergySummary() {
+      return computeEnergySummaryForData(state.data, state.hasMeasuredEnergy);
+    }
+
+    function renderEnergyCompareSVG(kpis, t) {
+      const W = 1200, H = 820;
+      const sims = state.simulations;
+      if (!sims.length) return "";
+
+      const cols = {
+        heat: t.accent, cool: t.air, light: t.sun, equip: t.wind, fan: t.ok, solar: t.sun
+      };
+      const metricMetaMap = {
+        heat:  { label: "Space Heating",          short: "Heating",   col: cols.heat },
+        cool:  { label: "Active Cooling",         short: "Cooling",   col: cols.cool },
+        light: { label: "Artificial Lighting",    short: "Lighting",  col: cols.light },
+        equip: { label: "Equipment & Appliances", short: "Equipment", col: cols.equip },
+        fan:   { label: "Ventilation Fans",       short: "Fans",      col: cols.fan },
+        solar: { label: "Solar Heat Gain",        short: "Solar",     col: cols.solar }
+      };
+      const activeMetric = metricMetaMap[state.energyMetric] ? state.energyMetric : "all";
+      const isFiltered = activeMetric !== "all";
+      const mMeta = isFiltered ? metricMetaMap[activeMetric] : null;
+      const isSpec = state.energyUnit !== "total";
+      const area = Math.max(5, Number(state.energyArea) || 24);
+      const div = isSpec ? area : 1;
+      const unitLbl = isSpec ? "kWh/m²" : "kWh";
+      const unitYr = isSpec ? "kWh/m²·yr" : "kWh/yr";
+      const dec = isSpec ? 1 : 0;
+      const targetVal = Math.max(10, Number(state.energyTarget) || 30);
+
+      const items = sims.map((sim, idx) => {
+        const entry = getSimEntry(sim);
+        const en = computeEnergySummaryForData(entry ? entry.rows : [], Boolean(entry && entry.hasMeasuredEnergy));
+        const valMonth = (m) => isFiltered ? m[activeMetric] : m.total;
+        const annualKwh = isFiltered ? en.totals[activeMetric] : en.totals.total;
+        const winterKwh = en.monthly.filter(m => m.month <= 3 || m.month >= 10).reduce((s, m) => s + valMonth(m), 0);
+        const peakM = en.monthly.reduce((b, m) => (valMonth(m) > valMonth(b) ? m : b), en.monthly[0]);
+        return {
+          sim, idx, col: getSimColor(idx, t), en, annualKwh,
+          annualDisp: annualKwh / div,
+          annualEui: annualKwh / area,
+          winterPct: annualKwh > 0.001 ? Math.round((winterKwh / annualKwh) * 100) : 0,
+          peakMonth: peakM,
+          valMonth
+        };
+      });
+
+      const baseItem = items.find(x => x.sim.id === state.energyBaselineId) || items[0];
+      const shownItems = items.slice(0, 6);
+
+      // =========================================================================
+      // PANEL A: MONTHLY DEMAND COMPARISON (GROUPED BARS / MULTI-LINE, TOP LEFT)
+      // =========================================================================
+      const pX = 92, pY = 148, pW = 638, pH = 236;
+      const maxMonthDisp = Math.max(0, ...shownItems.flatMap(it => it.en.monthly.map(m => it.valMonth(m) / div)));
+      const stepA = isSpec ? (maxMonthDisp < 2 ? 0.5 : (maxMonthDisp < 8 ? 1 : 2)) : (maxMonthDisp < 40 ? 10 : 50);
+      const yMaxA = Math.max(stepA * 2, Math.ceil((Math.max(0.1, maxMonthDisp) * 1.18) / stepA) * stepA);
+      const mapYA = (v) => pY + pH - (Math.max(0, v) / Math.max(0.1, yMaxA)) * pH;
+
+      let gridA = "";
+      for (let i = 0; i <= 4; i++) {
+        const v = (yMaxA / 4) * i;
+        const y = +mapYA(v).toFixed(1);
+        gridA += `
+          <line x1="${pX}" y1="${y}" x2="${pX + pW}" y2="${y}" stroke="${t.grid}" stroke-width="${i === 0 ? 1 : 0.6}" stroke-dasharray="${i === 0 ? 'none' : '3,3'}"/>
+          <text x="${pX - 8}" y="${y + 3}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5">${formatDK(v, isSpec && yMaxA < 12 ? 1 : 0)}</text>
+        `;
+      }
+
+      const slotW = pW / 12;
+      const useLines = shownItems.length > 4;
+      let chartASvg = "";
+      let hitRectsA = "";
+
+      if (useLines) {
+        shownItems.forEach(it => {
+          const pts = it.en.monthly.map((m, mi) => `${(pX + (mi + 0.5) * slotW).toFixed(1)},${mapYA(it.valMonth(m) / div).toFixed(1)}`);
+          chartASvg += `<polyline points="${pts.join(" ")}" fill="none" stroke="${it.col}" stroke-width="${it.sim.id === baseItem.sim.id ? 2.4 : 1.9}"/>`;
+          pts.forEach(pt => { const [px, py] = pt.split(","); chartASvg += `<circle cx="${px}" cy="${py}" r="2.6" fill="${it.col}"/>`; });
+        });
+      } else {
+        const nS = Math.max(1, shownItems.length);
+        const grpW = slotW - 12;
+        const barW = Math.min(24, Math.max(6, (grpW - (nS - 1) * 2) / nS));
+        const totalGrpW = nS * barW + (nS - 1) * 2;
+        for (let mi = 0; mi < 12; mi++) {
+          const startX = pX + (mi + 0.5) * slotW - totalGrpW / 2;
+          shownItems.forEach((it, si) => {
+            const v = it.valMonth(it.en.monthly[mi]) / div;
+            const bx = startX + si * (barW + 2);
+            const yTop = mapYA(v);
+            const bh = Math.max(v > 0.001 ? 1.5 : 0, (pY + pH) - yTop);
+            chartASvg += `<rect x="${bx.toFixed(1)}" y="${yTop.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="1" fill="${it.col}"/>`;
+          });
+        }
+      }
+
+      for (let mi = 0; mi < 12; mi++) {
+        const cx = pX + (mi + 0.5) * slotW;
+        chartASvg += `<text x="${cx.toFixed(1)}" y="${pY + pH + 16}" text-anchor="middle" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">${MONTH_NAMES[mi]}</text>`;
+        const tipPayload = shownItems.map(it => `${it.sim.name}: ${formatDK(it.valMonth(it.en.monthly[mi]) / div, dec)} ${unitLbl}`).join("||");
+        hitRectsA += `<rect class="hm-cell" data-export-ignore="true" x="${(pX + mi * slotW).toFixed(1)}" y="${pY}" width="${slotW.toFixed(1)}" height="${pH}" fill="transparent" data-mode="energycmp" data-m="${MONTH_FULL[mi]}" data-lines="${escapeXml(tipPayload)}"/>`;
+      }
+
+      let legendA = "";
+      let legX = 0;
+      shownItems.forEach(it => {
+        const isBase = it.sim.id === baseItem.sim.id;
+        const nm = it.sim.name.length > 18 ? it.sim.name.slice(0, 17) + "…" : it.sim.name;
+        legendA += `
+          <rect x="${legX}" y="-5" width="9" height="8" rx="1" fill="${it.col}"/>
+          <text x="${legX + 12}" y="2.5" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="${isBase ? '700' : '500'}">${escapeXml(nm)}${isBase && sims.length > 1 ? ' (REF)' : ''}</text>
+        `;
+        legX += Math.max(82, (nm.length + (isBase && sims.length > 1 ? 6 : 0)) * 5.2 + 20);
+      });
+
+      // =========================================================================
+      // PANEL B: ANNUAL RANKING & BR18 TARGET (TOP RIGHT)
+      // =========================================================================
+      const bX = 762, bY = 148, bW = 388, bH = 236;
+      const targetDisp = isSpec ? targetVal : targetVal * area;
+      const maxAnn = Math.max(targetDisp * 1.15, ...shownItems.map(it => it.annualDisp * 1.18), 10);
+      const barStart = 128, barMaxW = 178;
+      const mapBX = (v) => barStart + (Math.max(0, Math.min(maxAnn, v)) / maxAnn) * barMaxW;
+      const xBr18 = mapBX(targetDisp);
+      const rowStepB = Math.min(34, Math.floor(172 / Math.max(1, shownItems.length)));
+
+      let rankBarsSvg = "";
+      shownItems.forEach((it, i) => {
+        const ry = 36 + i * rowStepB;
+        const bw = (it.annualDisp / maxAnn) * barMaxW;
+        const isBase = it.sim.id === baseItem.sim.id;
+        const pctDiff = baseItem.annualKwh > 0.001 ? ((it.annualKwh - baseItem.annualKwh) / baseItem.annualKwh) * 100 : 0;
+        const diffLbl = isBase ? "REF" : `${pctDiff > 0 ? '+' : ''}${formatDK(pctDiff, 0)}%`;
+        const diffCol = isBase ? t.muted : (pctDiff <= 0 ? t.ok : t.cat3);
+        const nm = it.sim.name.length > 16 ? it.sim.name.slice(0, 15) + "…" : it.sim.name;
+
+        rankBarsSvg += `
+          <text x="14" y="${ry + 11}" fill="${t.text}" font-family="'Inter', sans-serif" font-size="9.8" font-weight="${isBase ? '700' : '500'}">${escapeXml(nm)}</text>
+          <rect x="${barStart}" y="${ry + 1}" width="${barMaxW}" height="14" rx="2" fill="${t.bg}" stroke="${t.grid}" stroke-width="0.7"/>
+          <rect x="${barStart}" y="${ry + 1}" width="${Math.max(it.annualDisp > 0 ? 2 : 0, bw).toFixed(1)}" height="14" rx="2" fill="${it.col}"/>
+          <text x="${barStart + barMaxW + 8}" y="${ry + 11}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">${formatDK(it.annualDisp, dec)}</text>
+          <text x="${bW - 12}" y="${ry + 11}" text-anchor="end" fill="${diffCol}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="700">${diffLbl}</text>
+        `;
+      });
+
+      // =========================================================================
+      // PANEL C: END-USE COMPOSITION COMPARISON (BOTTOM LEFT)
+      // =========================================================================
+      const cX = 50, cY = 456, cW = 545, cH = 222;
+      const stackOrder = [
+        { k: "heat", label: "Heat", col: cols.heat },
+        { k: "fan", label: "Fans", col: cols.fan },
+        { k: "equip", label: "Equip", col: cols.equip },
+        { k: "light", label: "Light", col: cols.light },
+        { k: "cool", label: "Cool", col: cols.cool }
+      ];
+      const maxTotAll = Math.max(1, ...shownItems.map(it => it.en.totals.total / div));
+      const rowStepC = Math.min(30, Math.floor(148 / Math.max(1, shownItems.length)));
+      let compRowsC = "";
+      shownItems.forEach((it, i) => {
+        const ry = 48 + i * rowStepC;
+        const barX = 160, barW = 295;
+        let cx = barX;
+        let segs = "";
+        stackOrder.forEach(sk => {
+          const val = it.en.totals[sk.k] / div;
+          const w = (val / maxTotAll) * barW;
+          if (w > 0.6) {
+            const op = (!isFiltered || activeMetric === sk.k) ? 1 : 0.22;
+            segs += `<rect x="${cx.toFixed(1)}" y="${ry}" width="${w.toFixed(1)}" height="13" fill="${sk.col}" fill-opacity="${op}"/>`;
+            cx += w;
+          }
+        });
+        const nm = it.sim.name.length > 20 ? it.sim.name.slice(0, 19) + "…" : it.sim.name;
+        compRowsC += `
+          <circle cx="20" cy="${ry + 6.5}" r="3.2" fill="${it.col}"/>
+          <text x="30" y="${ry + 10}" fill="${t.text}" font-family="'Inter', sans-serif" font-size="9.8" font-weight="${it.sim.id === baseItem.sim.id ? '700' : '500'}">${escapeXml(nm)}</text>
+          <rect x="${barX}" y="${ry}" width="${barW}" height="13" rx="2" fill="${t.bg}" stroke="${t.grid}" stroke-width="0.6"/>
+          ${segs}
+          <text x="${cW - 18}" y="${ry + 10}" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="600">${formatDK(it.en.totals.total / div, dec)} ${unitLbl}</text>
+        `;
+      });
+
+      // =========================================================================
+      // PANEL D: COMPARISON SUMMARY TABLE & REPORT DIGEST (BOTTOM RIGHT)
+      // =========================================================================
+      const dX = 625, dY = 456, dW = 525, dH = 222;
+      const rowStepD = Math.min(23, Math.floor(114 / Math.max(1, shownItems.length)));
+      let tblRowsD = "";
+      shownItems.forEach((it, i) => {
+        const ry = 52 + i * rowStepD;
+        const isBase = it.sim.id === baseItem.sim.id;
+        const diffDisp = it.annualDisp - baseItem.annualDisp;
+        const pctDiff = baseItem.annualKwh > 0.001 ? ((it.annualKwh - baseItem.annualKwh) / baseItem.annualKwh) * 100 : 0;
+        const diffTxt = isBase ? "REF" : `${diffDisp > 0 ? '+' : ''}${formatDK(diffDisp, dec)} (${pctDiff > 0 ? '+' : ''}${formatDK(pctDiff, 0)}%)`;
+        const diffCol = isBase ? t.muted : (diffDisp <= 0 ? t.ok : t.cat3);
+        const nm = it.sim.name.length > 21 ? it.sim.name.slice(0, 20) + "…" : it.sim.name;
+
+        tblRowsD += `
+          <circle cx="20" cy="${ry - 3}" r="3" fill="${it.col}"/>
+          <text x="30" y="${ry}" fill="${t.text}" font-family="'Inter', sans-serif" font-size="9.5" font-weight="${isBase ? '700' : '500'}">${escapeXml(nm)}</text>
+          <text x="278" y="${ry}" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="600">${formatDK(it.annualDisp, dec)}</text>
+          <text x="348" y="${ry}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9">${MONTH_NAMES[it.peakMonth.month - 1]}</text>
+          <text x="405" y="${ry}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9">${it.winterPct}%</text>
+          <text x="${dW - 18}" y="${ry}" text-anchor="end" fill="${diffCol}" font-family="'JetBrains Mono', monospace" font-size="8.8" font-weight="700">${diffTxt}</text>
+        `;
+      });
+
+      const bestItem = items.reduce((b, c) => (c.annualKwh < b.annualKwh ? c : b), items[0]);
+      const bestSaveDisp = bestItem.annualDisp - baseItem.annualDisp;
+      const bestSavePct = baseItem.annualKwh > 0.001 ? ((bestItem.annualKwh - baseItem.annualKwh) / baseItem.annualKwh) * 100 : 0;
+      const br18PassCount = items.filter(it => it.en.eui <= targetVal).length;
+      const metricName = isFiltered ? mMeta.label : "Total Energy Demand";
+
+      const digest1 = `${bestItem.sim.name} achieves the lowest ${metricName.toLowerCase()} at ${formatDK(bestItem.annualDisp, dec)} ${unitYr}${sims.length > 1 && bestItem.sim.id !== baseItem.sim.id ? ` (${formatDK(Math.abs(bestSavePct), 1)}% below ${baseItem.sim.name})` : ''}.`;
+      const digest2 = `${br18PassCount} of ${sims.length} simulation${sims.length > 1 ? 's' : ''} meet the BR18 reference (≤ ${targetVal} kWh/m²·yr) at ${area} m² floor area.`;
+
+      // =========================================================================
+      // BOTTOM KPI STRIP
+      // =========================================================================
+      const kpiStripItems = [
+        {
+          label: `LOWEST ${isFiltered ? mMeta.short.toUpperCase() : 'ENERGY'} VARIANT`,
+          value: bestItem.sim.name.length > 18 ? bestItem.sim.name.slice(0, 17) + "…" : bestItem.sim.name,
+          sub: `${formatDK(bestItem.annualDisp, dec)} ${unitYr}`,
+          col: bestItem.col
+        },
+        {
+          label: "MAX SAVING VS. REF",
+          value: sims.length > 1 ? `${bestSaveDisp > 0 ? '+' : ''}${formatDK(bestSaveDisp, dec)} ${unitLbl}` : "ADD 2ND RUN",
+          sub: sims.length > 1 ? `${formatDK(bestSavePct, 1)}% vs. ${baseItem.sim.name}` : "Drop another BSim file to compare",
+          col: bestSaveDisp <= 0 ? t.ok : t.cat3
+        },
+        {
+          label: `BR18 COMPLIANCE (≤ ${targetVal})`,
+          value: `${br18PassCount} of ${sims.length} PASS`,
+          sub: `Evaluated on total zone EUI (${area} m²)`,
+          col: br18PassCount === sims.length ? t.ok : t.accent
+        },
+        {
+          label: "ACTIVE METRIC & UNITS",
+          value: isFiltered ? mMeta.short : "All End-Uses",
+          sub: `${unitYr} · ${sims.length} simulation${sims.length > 1 ? 's' : ''}`,
+          col: t.text
+        }
+      ];
+
+      let reportKpiSvg = "";
+      kpiStripItems.forEach((item, idx) => {
+        const kx = 50 + idx * 282;
+        reportKpiSvg += `
+          <g transform="translate(${kx}, 714)">
+            ${idx > 0 ? `<line x1="-18" y1="2" x2="-18" y2="54" stroke="${t.grid}" stroke-width="1"/>` : ''}
+            <text x="0" y="10" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600" letter-spacing="0.6">${item.label}</text>
+            <text x="0" y="35" fill="${item.col}" font-family="'Inter', sans-serif" font-size="18.5" font-weight="700" letter-spacing="-0.4">${escapeXml(item.value)}</text>
+            <text x="0" y="52" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5">${escapeXml(item.sub)}</text>
+          </g>
+        `;
+      });
+
+      return `
+        <svg id="exportedSvg" class="main-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+          <rect width="${W}" height="${H}" fill="${t.bg}"/>
+          ${buildBoardHeader(
+            `06 // ENERGY USE COMPARISON — ${metricName.toUpperCase()} (${sims.length} SIMULATION${sims.length > 1 ? 'S' : ''})`,
+            `Monthly demand, annual BR18 ranking, and end-use composition compared vs. ${baseItem.sim.name} (${unitYr} · ${area} m²)`,
+            kpis, t,
+            `BSIM MULTI-SIMULATION COMPARISON // ${sims.length} VARIANT${sims.length > 1 ? 'S' : ''} · REF: ${escapeXml(baseItem.sim.name.toUpperCase())}`
+          )}
+
+          <!-- PANEL A: MONTHLY COMPARISON -->
+          <g>
+            <text x="50" y="114" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">A // MONTHLY ${metricName.toUpperCase()} (${unitLbl.toUpperCase()})</text>
+            <g transform="translate(50, 132)">${legendA}</g>
+            <rect x="${pX}" y="${pY}" width="${pW}" height="${pH}" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
+            ${gridA}
+            ${chartASvg}
+            <rect x="${pX}" y="${pY}" width="${pW}" height="${pH}" fill="none" stroke="${t.text}" stroke-width="0.8"/>
+            <text x="${pX - 38}" y="${pY + pH / 2}" text-anchor="middle" transform="rotate(-90 ${pX - 38} ${pY + pH / 2})" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">${unitLbl.toUpperCase()} / MONTH</text>
+            ${hitRectsA}
+          </g>
+
+          <!-- PANEL B: ANNUAL RANKING & BR18 TARGET -->
+          <g transform="translate(${bX}, ${bY})">
+            <text x="0" y="-34" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">B // ANNUAL RANKING &amp; Δ VS. REF</text>
+            <rect x="0" y="0" width="${bW}" height="${bH}" rx="4" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
+            <text x="14" y="20" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="600">SIMULATION</text>
+            <text x="${barStart + barMaxW + 8}" y="20" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="600">${unitLbl.toUpperCase()}</text>
+            <text x="${bW - 12}" y="20" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="600">Δ REF</text>
+            <line x1="${xBr18.toFixed(1)}" y1="26" x2="${xBr18.toFixed(1)}" y2="${bH - 22}" stroke="${t.text}" stroke-width="1.2" stroke-dasharray="3,2"/>
+            ${rankBarsSvg}
+            <text x="${xBr18.toFixed(1)}" y="${bH - 8}" text-anchor="middle" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="7.8" font-weight="700">BR18 (${formatDK(targetDisp, dec)})</text>
+          </g>
+
+          <!-- PANEL C: END-USE COMPOSITION COMPARISON -->
+          <g transform="translate(${cX}, ${cY})">
+            <text x="0" y="-12" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">C // END-USE COMPOSITION ACROSS SIMULATIONS</text>
+            <rect x="0" y="0" width="${cW}" height="${cH}" rx="4" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
+            <g transform="translate(18, 22)">
+              ${stackOrder.map((sk, idx) => `<rect x="${idx * 78}" y="-6" width="9" height="7" rx="1" fill="${sk.col}"/><text x="${idx * 78 + 12}" y="1" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">${sk.label}</text>`).join("")}
+            </g>
+            ${compRowsC}
+            <text x="18" y="${cH - 12}" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">Bars scaled to highest total zone demand (${formatDK(maxTotAll, dec)} ${unitYr}).</text>
+          </g>
+
+          <!-- PANEL D: SUMMARY MATRIX & REPORT DIGEST -->
+          <g transform="translate(${dX}, ${dY})">
+            <text x="0" y="-12" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">D // SUMMARY MATRIX &amp; REPORT DIGEST</text>
+            <rect x="0" y="0" width="${dW}" height="${dH}" rx="4" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
+            <text x="18" y="24" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="600">SIMULATION</text>
+            <text x="278" y="24" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="600">${unitLbl.toUpperCase()}</text>
+            <text x="348" y="24" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="600">PEAK</text>
+            <text x="405" y="24" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="600">OCT–MAR</text>
+            <text x="${dW - 18}" y="24" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="600">Δ VS. REF</text>
+            <line x1="18" y1="32" x2="${dW - 18}" y2="32" stroke="${t.grid}" stroke-width="1"/>
+            ${tblRowsD}
+
+            <line x1="18" y1="164" x2="${dW - 18}" y2="164" stroke="${t.grid}" stroke-width="1"/>
+            <circle cx="22" cy="181" r="2.3" fill="${bestItem.col}"/>
+            <text x="32" y="184" fill="${t.text}" font-family="'Inter', sans-serif" font-size="9.6">${escapeXml(digest1)}</text>
+            <circle cx="22" cy="201" r="2.3" fill="${t.ok}"/>
+            <text x="32" y="204" fill="${t.text}" font-family="'Inter', sans-serif" font-size="9.6">${escapeXml(digest2)}</text>
+          </g>
+
+          <!-- BOTTOM KPI STRIP -->
+          <line x1="50" y1="698" x2="1150" y2="698" stroke="${t.grid}" stroke-width="1"/>
+          ${reportKpiSvg}
+        </svg>
+      `;
+    }
+
     function renderEnergySVG(kpis, t) {
+      if (state.energyMode === "compare") {
+        return renderEnergyCompareSVG(kpis, t);
+      }
       const W = 1200, H = 820;
       const en = computeEnergySummary();
       const isSpec = state.energyUnit !== "total";
@@ -4523,13 +5575,24 @@
 
       const enBadge = document.getElementById("energySourceBadge");
       if (enBadge) {
-        enBadge.textContent = state.hasMeasuredEnergy ? "PARSED FROM BSIM FILE" : "ESTIMATED FROM THERMAL MODEL";
-        enBadge.classList.toggle("measured", state.hasMeasuredEnergy);
+        if (state.energyMode === "compare") {
+          const measCount = state.simulations.filter(s => getSimEntry(s)?.hasMeasuredEnergy).length;
+          enBadge.textContent = measCount === state.simulations.length ? "ALL PARSED FROM BSIM" : (measCount > 0 ? `${measCount}/${state.simulations.length} PARSED` : "ESTIMATED FROM THERMAL MODEL");
+          enBadge.classList.toggle("measured", measCount > 0);
+        } else {
+          enBadge.textContent = state.hasMeasuredEnergy ? "PARSED FROM BSIM FILE" : "ESTIMATED FROM THERMAL MODEL";
+          enBadge.classList.toggle("measured", state.hasMeasuredEnergy);
+        }
       }
       const co2Badge = document.getElementById("co2SourceBadge");
       if (co2Badge) {
         co2Badge.textContent = state.hasMeasuredCo2 ? "PARSED FROM BSIM CO₂" : "ESTIMATED FROM AIRCHANGE";
         co2Badge.classList.toggle("measured", state.hasMeasuredCo2);
+      }
+
+      syncCompareControls();
+      if (!document.querySelector(".sim-rename-input")) {
+        renderSimList();
       }
 
       const pulseDaySel = document.getElementById("pulseDaySelect");
@@ -4571,6 +5634,16 @@
       elems.forEach(el => {
         el.addEventListener("mouseenter", () => {
           const mode = el.getAttribute("data-mode");
+          if (mode === "energycmp") {
+            const m = el.getAttribute("data-m");
+            const lines = (el.getAttribute("data-lines") || "").split("||").filter(Boolean);
+            tooltip.innerHTML = `
+              <div style="color:#E8B88A; font-weight:600; margin-bottom:2px;">MONTH: ${m.toUpperCase()} — COMPARISON</div>
+              ${lines.map(l => `<div>${escapeXml(l)}</div>`).join("")}
+            `;
+            tooltip.style.opacity = "1";
+            return;
+          }
           if (mode === "energy") {
             const m = el.getAttribute("data-m");
             const u = el.getAttribute("data-unit");
@@ -4854,23 +5927,37 @@
     function getAllIllustrationSpecs() {
       const kpis = computeKPIs();
       const t = THEMES[state.theme] || THEMES.nordic;
+      const adSlug = state.adaptiveMode === "compare" ? `04_AdaptiveComfort_Compare${state.simulations.length}` : "04_AdaptiveComfort";
+      const enMetricTok = state.energyMetric !== "all" ? `_${state.energyMetric}` : "";
+      const enSlug = state.energyMode === "compare" ? `06_EnergyUse${enMetricTok}_Compare${state.simulations.length}` : `06_EnergyUse${enMetricTok}`;
       return [
         { slug: "01_ThermalTapestry", markup: renderTapestrySVG(kpis, t) },
         { slug: "02_ComfortCloud", markup: renderCloudSVG(kpis, t) },
         { slug: "03_DayWheel", markup: renderPulseSVG(kpis, t) },
-        { slug: "04_AdaptiveComfort", markup: renderAdaptiveSVG(kpis, t) },
+        { slug: adSlug, markup: renderAdaptiveSVG(kpis, t) },
         { slug: "05_DataInspector", markup: renderInspectorSVG(kpis, t) },
-        { slug: "06_EnergyUse", markup: renderEnergySVG(kpis, t) },
+        { slug: enSlug, markup: renderEnergySVG(kpis, t) },
         { slug: "07_CO2AirQuality", markup: renderCo2SVG(kpis, t) }
       ];
+    }
+
+    function getCurrentExportBaseName() {
+      const isCompareView = (state.activeTab === "adaptive" && state.adaptiveMode === "compare")
+        || (state.activeTab === "energy" && state.energyMode === "compare");
+      const nameTok = isCompareView
+        ? `Compare_${state.simulations.length}Sims`
+        : safeFileToken(getActiveSimName());
+      const tabTok = (state.activeTab === "energy" && state.energyMetric !== "all")
+        ? `energy_${state.energyMetric}`
+        : state.activeTab;
+      return `BSim_${nameTok}_${tabTok}_${state.theme}`;
     }
 
     function exportCurrentSVG() {
       const res = serializeCurrentSVG({ embedWebFonts: true });
       if (!res) return;
       const blob = new Blob(['<?xml version="1.0" encoding="UTF-8" standalone="no"?>\r\n' + res.source], { type: "image/svg+xml;charset=utf-8" });
-      const tabTok = (state.activeTab === "energy" && state.energyMetric !== "all") ? `energy_${state.energyMetric}` : state.activeTab;
-      triggerBlobDownload(blob, `BSim_${safeFileToken(state.zoneName)}_${tabTok}_${state.theme}.svg`);
+      triggerBlobDownload(blob, `${getCurrentExportBaseName()}.svg`);
     }
 
     async function exportCurrentPNG() {
@@ -4882,8 +5969,7 @@
       btn.textContent = "Rendering…";
       try {
         const bytes = await svgSourceToPngBytes(res.source, res.width, res.height, 3);
-        const tabTok = (state.activeTab === "energy" && state.energyMetric !== "all") ? `energy_${state.energyMetric}` : state.activeTab;
-        triggerBlobDownload(new Blob([bytes], { type: "image/png" }), `BSim_${safeFileToken(state.zoneName)}_${tabTok}_${state.theme}_3x.png`);
+        triggerBlobDownload(new Blob([bytes], { type: "image/png" }), `${getCurrentExportBaseName()}_3x.png`);
       } catch (err) {
         alert("Could not export PNG: " + (err?.message || err));
       } finally {
@@ -4894,17 +5980,17 @@
 
     function exportAllSVGs() {
       const enc = new TextEncoder();
-      const zoneTok = safeFileToken(state.zoneName);
+      const simTok = safeFileToken(getActiveSimName());
       const specs = getAllIllustrationSpecs();
       const entries = [];
       for (const spec of specs) {
         const norm = normalizeSVGMarkup(spec.markup, { embedWebFonts: true });
         if (!norm) continue;
         const xml = '<?xml version="1.0" encoding="UTF-8" standalone="no"?>\r\n' + norm.source;
-        entries.push({ name: `${spec.slug}_${zoneTok}_${state.theme}.svg`, bytes: enc.encode(xml) });
+        entries.push({ name: `${spec.slug}_${simTok}_${state.theme}.svg`, bytes: enc.encode(xml) });
       }
       if (!entries.length) return;
-      triggerBlobDownload(buildZipBlob(entries), `BSim_${zoneTok}_${state.theme}_all_SVG.zip`);
+      triggerBlobDownload(buildZipBlob(entries), `BSim_${simTok}_${state.theme}_all_SVG.zip`);
     }
 
     async function exportAllPNGs() {
@@ -4912,7 +5998,7 @@
       const origText = btn.textContent;
       btn.disabled = true;
       try {
-        const zoneTok = safeFileToken(state.zoneName);
+        const simTok = safeFileToken(getActiveSimName());
         const specs = getAllIllustrationSpecs();
         const entries = [];
         for (let i = 0; i < specs.length; i++) {
@@ -4920,10 +6006,10 @@
           const norm = normalizeSVGMarkup(specs[i].markup, { embedWebFonts: false });
           if (!norm) continue;
           const bytes = await svgSourceToPngBytes(norm.source, norm.width, norm.height, 3);
-          entries.push({ name: `${specs[i].slug}_${zoneTok}_${state.theme}_3x.png`, bytes });
+          entries.push({ name: `${specs[i].slug}_${simTok}_${state.theme}_3x.png`, bytes });
         }
         if (entries.length) {
-          triggerBlobDownload(buildZipBlob(entries), `BSim_${zoneTok}_${state.theme}_all_PNG_3x.zip`);
+          triggerBlobDownload(buildZipBlob(entries), `BSim_${simTok}_${state.theme}_all_PNG_3x.zip`);
         }
       } catch (err) {
         alert("Could not export all PNGs: " + (err?.message || err));
@@ -4953,12 +6039,10 @@
     dropzone.addEventListener("drop", (e) => {
       e.preventDefault();
       dropzone.classList.remove("dragover");
-      const file = e.dataTransfer.files[0];
-      if (file) readUploadedFile(file);
+      if (e.dataTransfer.files && e.dataTransfer.files.length) readUploadedFiles(e.dataTransfer.files);
     });
     fileInput.addEventListener("change", (e) => {
-      const file = e.target.files[0];
-      if (file) readUploadedFile(file);
+      if (e.target.files && e.target.files.length) readUploadedFiles(e.target.files);
       e.target.value = "";
     });
 
@@ -4986,13 +6070,25 @@
     }
 
     function readUploadedFile(file) {
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        const buf = ev.target.result;
-        if (isBSimG97Buffer(buf)) parseBSimG97Buffer(buf);
-        else parseBSimText(decodeBSimBuffer(buf));
-      };
-      reader.readAsArrayBuffer(file);
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        const label = String(file.name || "").replace(/\.(txt|csv|tsv|g97)$/i, "").trim() || null;
+        reader.onload = (ev) => {
+          const buf = ev.target.result;
+          if (isBSimG97Buffer(buf)) parseBSimG97Buffer(buf, label);
+          else parseBSimText(decodeBSimBuffer(buf), label);
+          resolve();
+        };
+        reader.onerror = () => resolve();
+        reader.readAsArrayBuffer(file);
+      });
+    }
+
+    async function readUploadedFiles(fileList) {
+      const files = Array.from(fileList || []);
+      for (const f of files) {
+        await readUploadedFile(f);
+      }
     }
 
     const pasteModal = document.getElementById("pasteModal");
@@ -5051,7 +6147,28 @@
     document.getElementById("showCat2").addEventListener("change", (e) => { state.showCat2 = e.target.checked; updateAll(); });
     document.getElementById("showCat3").addEventListener("change", (e) => { state.showCat3 = e.target.checked; updateAll(); });
 
+    document.querySelectorAll("#adaptiveModeSwitch button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.adaptiveMode = btn.getAttribute("data-mode");
+        updateAll();
+      });
+    });
+    document.getElementById("adaptiveBaselineSelect").addEventListener("change", (e) => {
+      state.adaptiveBaselineId = parseInt(e.target.value, 10);
+      updateAll();
+    });
+
     // Energy & CO2 context bar controls
+    document.querySelectorAll("#energyModeSwitch button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.energyMode = btn.getAttribute("data-mode");
+        updateAll();
+      });
+    });
+    document.getElementById("energyBaselineSelect").addEventListener("change", (e) => {
+      state.energyBaselineId = parseInt(e.target.value, 10);
+      updateAll();
+    });
     document.getElementById("energyMetricSelect").addEventListener("change", (e) => {
       state.energyMetric = e.target.value;
       updateAll();
