@@ -9,14 +9,14 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg-app: #F5F3EF;
+      --bg-app: #FFFFFF;
       --bg-panel: #FFFFFF;
-      --bg-subtle: #EAE6DF;
+      --bg-subtle: #FFFFFF;
       --text-main: #1C1B19;
-      --text-muted: #6E6A63;
-      --border: #DCD7CE;
+      --text-muted: #666666;
+      --border: #E2E2E2;
       --accent: #C85A32;
-      --accent-soft: rgba(200, 90, 50, 0.12);
+      --accent-soft: #FFFFFF;
       --ok-color: #2E6F40;
       --warn-color: #D9822B;
       --crit-color: #B8332A;
@@ -99,6 +99,7 @@
       align-items: center;
       justify-content: space-between;
       background: var(--bg-subtle);
+      border: 1px solid var(--border);
       padding: 7px 10px;
       border-radius: 6px;
       font-family: var(--font-mono);
@@ -309,9 +310,8 @@
     }
 
     .tab-btn.active {
-      background: var(--bg-panel);
-      color: var(--text-main);
-      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+      background: var(--text-main);
+      color: #FFFFFF;
       font-weight: 600;
     }
 
@@ -1009,11 +1009,11 @@
     const THEMES = {
       nordic: {
         name: "Nordic Terracotta",
-        bg: "#FAF8F5",
-        cardBg: "#F2EFE9",
-        grid: "#DFDBD2",
+        bg: "#FFFFFF",
+        cardBg: "#FFFFFF",
+        grid: "#E5E5E5",
         text: "#1C1B18",
-        muted: "#78736A",
+        muted: "#666666",
         accent: "#C85A32",
         ok: "#3B6E4C",
         cat1: "#2E6F40",
@@ -1022,16 +1022,16 @@
         ramp: ["#4B6B7A", "#7597A3", "#C5D1C8", "#E6DFD3", "#E8B88A", "#D97448", "#9E2A2B"],
         sun: "#D99B26",
         air: "#3E7B8B",
-        ext: "#78736A",
+        ext: "#666666",
         wind: "#6D597A"
       },
       mono: {
         name: "Architectural Monochrome",
         bg: "#FFFFFF",
-        cardBg: "#F4F4F2",
-        grid: "#E2E2DE",
+        cardBg: "#FFFFFF",
+        grid: "#E5E5E5",
         text: "#111111",
-        muted: "#777777",
+        muted: "#666666",
         accent: "#D93025",
         ok: "#222222",
         cat1: "#111111",
@@ -1045,9 +1045,9 @@
       },
       fjord: {
         name: "Nordic Fjord & Pine",
-        bg: "#F4F7F6",
-        cardBg: "#E9EFED",
-        grid: "#D1DBD8",
+        bg: "#FFFFFF",
+        cardBg: "#FFFFFF",
+        grid: "#E2E6E5",
         text: "#162421",
         muted: "#5E726D",
         accent: "#C9643B",
@@ -2183,9 +2183,6 @@
           <g>
             <text x="${cX}" y="${cY - 12}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">A // COMFORT CLOUD (OUTDOOR VS. INDOOR TEMP.)</text>
             <rect x="${cX}" y="${cY}" width="${cW}" height="${cH}" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
-            <rect x="${cX}" y="${yLim1}" width="${cW}" height="${Math.max(0, y20 - yLim1).toFixed(1)}" fill="${t.ok}" fill-opacity="0.06"/>
-            <rect x="${cX}" y="${yLim2}" width="${cW}" height="${Math.max(0, yLim1 - yLim2).toFixed(1)}" fill="${t.accent}" fill-opacity="0.09"/>
-            <rect x="${cX}" y="${cY}" width="${cW}" height="${Math.max(0, yLim2 - cY).toFixed(1)}" fill="${t.ramp[6]}" fill-opacity="0.11"/>
             ${cloudGrid}
             <line x1="${cX}" y1="${yLim1}" x2="${cX + cW}" y2="${yLim1}" stroke="${t.accent}" stroke-width="1.3" stroke-dasharray="5,3"/>
             <line x1="${cX}" y1="${yLim2}" x2="${cX + cW}" y2="${yLim2}" stroke="${t.ramp[6]}" stroke-width="1.4" stroke-dasharray="4,3"/>
@@ -3907,20 +3904,19 @@
       const mapHourX = (h) => pX + (h - 0.5) * slotW;
       const mapTickX = (h0) => pX + (h0 / 24) * pW;
 
-      // DS/EN 16798-1 horizontal category bands
+      // DS/EN 16798-1 horizontal category threshold lines (clean white plot background)
       const yC1 = mapY(c.tCat1);
       const yC2 = mapY(c.tCat2);
       const yC3 = mapY(c.tCat3);
       const yLim = mapY(c.limitPpm);
 
       const bandsSvg = `
-        <rect x="${pX}" y="${yC1.toFixed(1)}" width="${pW}" height="${Math.max(0, pY + pH - yC1).toFixed(1)}" fill="${t.cat1}" fill-opacity="0.08"/>
-        <rect x="${pX}" y="${yC2.toFixed(1)}" width="${pW}" height="${Math.max(0, yC1 - yC2).toFixed(1)}" fill="${t.cat2}" fill-opacity="0.10"/>
-        <rect x="${pX}" y="${yC3.toFixed(1)}" width="${pW}" height="${Math.max(0, yC2 - yC3).toFixed(1)}" fill="${t.cat3}" fill-opacity="0.11"/>
-        <rect x="${pX}" y="${pY}" width="${pW}" height="${Math.max(0, yC3 - pY).toFixed(1)}" fill="${t.ramp[6]}" fill-opacity="0.13"/>
-        ${(pY + pH - yC1 >= 18) ? `<text x="${pX + pW - 6}" y="${(pY + pH - 6).toFixed(1)}" text-anchor="end" fill="${t.cat1}" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="600" opacity="0.85">CAT I ≤ ${c.tCat1} ppm</text>` : ''}
-        ${(yC1 - yC2 >= 14) ? `<text x="${pX + pW - 6}" y="${(yC1 - 4).toFixed(1)}" text-anchor="end" fill="${t.cat2}" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="600" opacity="0.9">CAT II ≤ ${c.tCat2}</text>` : ''}
-        ${(yC2 - yC3 >= 14) ? `<text x="${pX + pW - 6}" y="${(yC2 - 4).toFixed(1)}" text-anchor="end" fill="${t.cat3}" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="600" opacity="0.9">CAT III ≤ ${c.tCat3}</text>` : ''}
+        <line x1="${pX}" y1="${yC1.toFixed(1)}" x2="${pX + pW}" y2="${yC1.toFixed(1)}" stroke="${t.cat1}" stroke-width="0.9" stroke-dasharray="3,3" opacity="0.75"/>
+        <line x1="${pX}" y1="${yC2.toFixed(1)}" x2="${pX + pW}" y2="${yC2.toFixed(1)}" stroke="${t.cat2}" stroke-width="0.9" stroke-dasharray="3,3" opacity="0.8"/>
+        <line x1="${pX}" y1="${yC3.toFixed(1)}" x2="${pX + pW}" y2="${yC3.toFixed(1)}" stroke="${t.cat3}" stroke-width="0.9" stroke-dasharray="3,3" opacity="0.8"/>
+        ${(pY + pH - yC1 >= 18) ? `<text x="${pX + pW - 6}" y="${(pY + pH - 6).toFixed(1)}" text-anchor="end" fill="${t.cat1}" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="600">CAT I ≤ ${c.tCat1} ppm</text>` : ''}
+        ${(yC1 - yC2 >= 14) ? `<text x="${pX + pW - 6}" y="${(yC1 - 4).toFixed(1)}" text-anchor="end" fill="${t.cat2}" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="600">CAT II ≤ ${c.tCat2}</text>` : ''}
+        ${(yC2 - yC3 >= 14) ? `<text x="${pX + pW - 6}" y="${(yC2 - 4).toFixed(1)}" text-anchor="end" fill="${t.cat3}" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="600">CAT III ≤ ${c.tCat3}</text>` : ''}
       `;
 
       let gridA = "";
