@@ -748,11 +748,11 @@
 
     <!-- 01 // FILE UPLOAD & SIMULATIONS -->
     <div class="control-group">
-      <span class="section-label">01 // Simulations &amp; Data (.txt / .g97)</span>
+      <span class="section-label">01 // Simulations &amp; Data (.txt / .g97 / .s97)</span>
       <div class="dropzone" id="dropzone">
         <div class="dropzone-title">Drop BSim file(s) to load or compare</div>
-        <div class="dropzone-sub">Select 1 or more files to add variants<br>(.txt, .tsv, .csv or .g97 from BSim)</div>
-        <input type="file" id="fileInput" accept=".txt,.csv,.tsv,.g97" multiple style="display:none">
+        <div class="dropzone-sub">Select 1 or more files to add variants<br>(.txt, .tsv, .csv, .g97 or .s97 heat balance)</div>
+        <input type="file" id="fileInput" accept=".txt,.csv,.tsv,.g97,.s97" multiple style="display:none">
       </div>
       <button class="btn-secondary" id="openPasteBtn">Paste raw text as simulation</button>
 
@@ -899,11 +899,11 @@
         </button>
       </div>
       <div class="export-actions">
-        <button class="btn-export btn-export-all" id="exportAllSvgBtn" title="Download all 7 illustrations as vector SVGs in one ZIP file">
-          ALL 7 SVGs (.zip)
+        <button class="btn-export btn-export-all" id="exportAllSvgBtn" title="Download all 8 illustrations as vector SVGs in one ZIP file">
+          ALL 8 SVGs (.zip)
         </button>
-        <button class="btn-export btn-export-all-png" id="exportAllPngBtn" title="Download all 7 illustrations as 3× high-DPI PNGs in one ZIP file">
-          ALL 7 PNGs (.zip)
+        <button class="btn-export btn-export-all-png" id="exportAllPngBtn" title="Download all 8 illustrations as 3× high-DPI PNGs in one ZIP file">
+          ALL 8 PNGs (.zip)
         </button>
       </div>
     </div>
@@ -921,6 +921,7 @@
         <button class="tab-btn" data-tab="inspector">05 // BSIM DATA INSPECTOR</button>
         <button class="tab-btn" data-tab="energy">06 // ENERGY USE</button>
         <button class="tab-btn" data-tab="co2">07 // CO₂ &amp; AIR QUALITY</button>
+        <button class="tab-btn" data-tab="heatbalance">08 // HEAT BALANCE</button>
       </div>
 
       <div class="kpi-strip">
@@ -1112,6 +1113,53 @@
           </div>
           <div class="series-toggles">
             <span class="source-pill" id="co2SourceBadge">ESTIMATED FROM AIRCHANGE</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- CONTEXT BAR FOR TAB 08: HEAT BALANCE (.s97 / .g97) -->
+      <div class="context-bar" id="heatbalanceContextBar">
+        <div class="context-row">
+          <div class="nav-group">
+            <div class="mode-switch" id="hbModeSwitch">
+              <button type="button" data-mode="single" class="active">Single Run</button>
+              <button type="button" data-mode="compare" id="hbCompareBtn">Compare (1)</button>
+            </div>
+            <label class="ctx-field" id="hbBaselineWrap" style="display:none;">Compare vs.
+              <select id="hbBaselineSelect" style="width:155px;"></select>
+            </label>
+            <select id="hbPeriodSelect" style="width:205px;">
+              <optgroup label="Annual &amp; Seasonal">
+                <option value="year">Full Year (Annual)</option>
+                <option value="heating">Heating Season (Oct–Mar)</option>
+                <option value="cooling">Cooling Season (Apr–Sep)</option>
+                <option value="winter">Winter Peak (Dec–Feb)</option>
+                <option value="summer">Summer Peak (Jun–Aug)</option>
+              </optgroup>
+              <optgroup label="Single Month">
+                <option value="m1">January</option>
+                <option value="m2">February</option>
+                <option value="m3">March</option>
+                <option value="m4">April</option>
+                <option value="m5">May</option>
+                <option value="m6">June</option>
+                <option value="m7">July</option>
+                <option value="m8">August</option>
+                <option value="m9">September</option>
+                <option value="m10">October</option>
+                <option value="m11">November</option>
+                <option value="m12">December</option>
+              </optgroup>
+            </select>
+            <select id="hbUnitSelect" style="width:155px;">
+              <option value="total">Total (kWh)</option>
+              <option value="specific">Specific (kWh/m²)</option>
+              <option value="monthmean">Monthly Mean (kWh/mo)</option>
+            </select>
+            <label class="ctx-field">Area (m²)<input type="number" id="hbAreaInput" min="5" max="10000" step="1" value="24"></label>
+          </div>
+          <div class="series-toggles">
+            <span class="source-pill" id="hbSourceBadge">DROP .S97 FILE</span>
           </div>
         </div>
       </div>
@@ -1347,7 +1395,12 @@
       barsShowPct: true,
       barsShowKey: true,
       energyMode: "single",
-      energyBaselineId: null
+      energyBaselineId: null,
+      hbMode: "single",
+      hbBaselineId: null,
+      hbPeriod: "year",
+      hbUnit: "total",
+      hbFocusComp: null
     };
 
     // Load saved bookmarks from localStorage if available
@@ -1404,6 +1457,7 @@
       const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
       const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = v; };
       setVal("energyAreaInput", state.energyArea);
+      setVal("hbAreaInput", state.energyArea);
       setVal("co2VolInput", state.co2Volume);
       setVal("barsTitleInput", state.barsTitle);
       setVal("barsSubtitleInput", state.barsSubtitle);
@@ -1466,6 +1520,8 @@
       const out = {
         year: entry.year, daysInYear: entry.daysInYear, daysInMonth: dim,
         hasTop: Boolean(entry.hasTop), hasMeasuredEnergy: Boolean(entry.hasMeasuredEnergy), hasMeasuredCo2: Boolean(entry.hasMeasuredCo2),
+        isS97Only: Boolean(entry.isS97Only),
+        heatBalance: entry.heatBalance || null,
         n, stdCal,
         ti: rows.map(r => rnd(r.ti, 100)),
         top: entry.hasTop ? rows.map(r => rnd(r.top, 100)) : null,
@@ -1539,7 +1595,9 @@
       const dailyTrm = computeRunningMeanOutdoorTemp(rows, daysInYear);
       return {
         year, daysInYear, daysInMonth, dailyTrm, rows,
-        hasTop: Boolean(z.hasTop), hasMeasuredEnergy: Boolean(z.hasMeasuredEnergy), hasMeasuredCo2: Boolean(z.hasMeasuredCo2)
+        hasTop: Boolean(z.hasTop), hasMeasuredEnergy: Boolean(z.hasMeasuredEnergy), hasMeasuredCo2: Boolean(z.hasMeasuredCo2),
+        isS97Only: Boolean(z.isS97Only),
+        heatBalance: z.heatBalance || null
       };
     }
 
@@ -1557,6 +1615,7 @@
         activeSimId: state.activeSimId,
         adaptiveBaselineId: state.adaptiveBaselineId,
         energyBaselineId: state.energyBaselineId,
+        hbBaselineId: state.hbBaselineId,
         sims: realSims.map(sim => {
           const zones = {};
           for (const [zn, entry] of Object.entries(sim.zonesData || {})) {
@@ -1593,7 +1652,8 @@
         sims,
         activeSimId: payload.activeSimId,
         adaptiveBaselineId: payload.adaptiveBaselineId,
-        energyBaselineId: payload.energyBaselineId
+        energyBaselineId: payload.energyBaselineId,
+        hbBaselineId: payload.hbBaselineId
       };
     }
 
@@ -1748,10 +1808,37 @@
         }
       }
       const dailyTrm = computeRunningMeanOutdoorTemp(rows, 365);
+      // Build realistic balanced monthly heat balance for the demo zone
+      const demoHbMonthly = [];
+      for (let mi = 0; mi < 12; mi++) {
+        const mRows = rows.filter(r => r.month === mi + 1);
+        const days = DAYS_IN_MONTH[mi];
+        const extAvg = mRows.reduce((s, r) => s + r.ext, 0) / Math.max(1, mRows.length);
+        const topAvg = mRows.reduce((s, r) => s + r.ti, 0) / Math.max(1, mRows.length);
+        const airAvg = mRows.reduce((s, r) => s + r.air, 0) / Math.max(1, mRows.length);
+        const sunRad = mRows.reduce((s, r) => s + r.sun, 0);
+        const people = days * 1.65;
+        const equipment = days * 0.90;
+        const lighting = days * (mi >= 4 && mi <= 8 ? 0.35 : 0.95);
+        const dT = topAvg - extAvg;
+        const transmission = -(Math.max(-25, dT * days * 0.32));
+        const infiltration = -(Math.max(0, dT) * days * 0.12);
+        const venting = mi >= 4 && mi <= 8 ? -(Math.max(0, (topAvg - 20.5) * days * 1.15)) : -(Math.max(0, dT * days * 0.04));
+        const ventilation = -(Math.max(0, dT * days * 0.14));
+        const netNoHeat = sunRad + people + equipment + lighting + transmission + infiltration + venting + ventilation;
+        const heating = netNoHeat < 0 ? -netNoHeat : 0;
+        const ventingAdj = netNoHeat > 0 ? venting - netNoHeat : venting;
+        demoHbMonthly.push({
+          heating, cooling: 0, infiltration, venting: ventingAdj, sunRad,
+          people, equipment, lighting, transmission, mixing: 0, ventilation,
+          days, extSum: extAvg * days, topSum: topAvg * days, airSum: airAvg * days, rhSum: 42 * days, co2Sum: 620 * days
+        });
+      }
       const demoZones = {
         ThermalZone_SouthBedroom: {
           year: 2010, daysInYear: 365, daysInMonth: [...DAYS_IN_MONTH],
-          dailyTrm, rows, hasTop: false, hasMeasuredEnergy: false, hasMeasuredCo2: false
+          dailyTrm, rows, hasTop: false, hasMeasuredEnergy: false, hasMeasuredCo2: false,
+          heatBalance: { source: "demo", modelName: "DemoModel", nDays: 365, monthly: demoHbMonthly, hasRh: false, hasCo2: false }
         }
       };
       state.simulations = [];
@@ -1796,7 +1883,9 @@
       const makeZoneCols = () => ({
         tiIdx: -1, topIdx: -1, timeanIdx: -1, airIdx: -1, sunIdx: -1,
         qHeatIdx: -1, htCoilIdx: -1, qCoolIdx: -1, qLightIdx: -1, qEquipIdx: -1, qFanIdx: -1, co2Idx: -1,
-        qHeatScale: 1, htCoilScale: 1, qCoolScale: 1, qLightScale: 1, qEquipScale: 1, qFanScale: 1
+        qInfiltIdx: -1, qVentingIdx: -1, qSunRadIdx: -1, qPeopleIdx: -1, qTransmisIdx: -1, qMixingIdx: -1, qVentilatIdx: -1, rhIdx: -1,
+        qHeatScale: 1, htCoilScale: 1, qCoolScale: 1, qLightScale: 1, qEquipScale: 1, qFanScale: 1,
+        qInfiltScale: 1, qVentingScale: 1, qSunRadScale: 1, qPeopleScale: 1, qTransmisScale: 1, qMixingScale: 1, qVentilatScale: 1
       });
       const zoneColsMap = {};
       const fallbackCols = makeZoneCols();
@@ -1837,6 +1926,14 @@
           else if (bindZoneCol(/^(?:qLighting|Lighting|Light|ElLight|qLight)\(([^)]+)\)/i, "qLightIdx", "qLightScale")) {}
           else if (bindZoneCol(/^(?:qEquipment|Equipment|Equip|ElEquip|qEquip)\(([^)]+)\)/i, "qEquipIdx", "qEquipScale")) {}
           else if (bindZoneCol(/^(?:qFans|Fans|FanPow|Fan|ElFan|ElVent|qFan)\(([^)]+)\)/i, "qFanIdx", "qFanScale")) {}
+          else if (bindZoneCol(/^(?:qInfilt|qInfiltration)\(([^)]+)\)/i, "qInfiltIdx", "qInfiltScale")) {}
+          else if (bindZoneCol(/^qVenting\(([^)]+)\)/i, "qVentingIdx", "qVentingScale")) {}
+          else if (bindZoneCol(/^qSunRad\(([^)]+)\)/i, "qSunRadIdx", "qSunRadScale")) {}
+          else if (bindZoneCol(/^qPeople\(([^)]+)\)/i, "qPeopleIdx", "qPeopleScale")) {}
+          else if (bindZoneCol(/^(?:qTransmis|qTransmission)\(([^)]+)\)/i, "qTransmisIdx", "qTransmisScale")) {}
+          else if (bindZoneCol(/^qMixing\(([^)]+)\)/i, "qMixingIdx", "qMixingScale")) {}
+          else if (bindZoneCol(/^(?:qVentilat|qVentilation)\(([^)]+)\)/i, "qVentilatIdx", "qVentilatScale")) {}
+          else if (bindZoneCol(/^(?:RelHumid|RH)\(([^)]+)\)/i, "rhIdx")) {}
           else if (bindZoneCol(/^(?:Co2|CO2|Co2Conc|IndoorCo2)\(([^)]+)\)/i, "co2Idx")) {}
           else if (/^Ti\b/i.test(clean) && fallbackCols.tiIdx === -1) fallbackCols.tiIdx = idx;
           else if (/^(?:Top|To)\b/i.test(clean) && fallbackCols.topIdx === -1) fallbackCols.topIdx = idx;
@@ -1866,10 +1963,10 @@
         zoneEntries = [["Unknown_Zone", { ...fallbackCols }]];
       } else if (zoneEntries.length === 1) {
         const zc = zoneEntries[0][1];
-        ["tiIdx", "topIdx", "timeanIdx", "airIdx", "sunIdx", "qHeatIdx", "htCoilIdx", "qCoolIdx", "qLightIdx", "qEquipIdx", "qFanIdx", "co2Idx"].forEach(k => {
+        ["tiIdx", "topIdx", "timeanIdx", "airIdx", "sunIdx", "qHeatIdx", "htCoilIdx", "qCoolIdx", "qLightIdx", "qEquipIdx", "qFanIdx", "co2Idx", "qInfiltIdx", "qVentingIdx", "qSunRadIdx", "qPeopleIdx", "qTransmisIdx", "qMixingIdx", "qVentilatIdx", "rhIdx"].forEach(k => {
           if (zc[k] === -1) zc[k] = fallbackCols[k];
         });
-        ["qHeatScale", "htCoilScale", "qCoolScale", "qLightScale", "qEquipScale", "qFanScale"].forEach(k => {
+        ["qHeatScale", "htCoilScale", "qCoolScale", "qLightScale", "qEquipScale", "qFanScale", "qInfiltScale", "qVentingScale", "qSunRadScale", "qPeopleScale", "qTransmisScale", "qMixingScale", "qVentilatScale"].forEach(k => {
           if (zc[k] === 1 && fallbackCols[k] !== 1) zc[k] = fallbackCols[k];
         });
       }
@@ -1897,13 +1994,28 @@
 
     function computeSimQuickMetrics(sim) {
       const entry = getSimEntry(sim);
-      if (!entry || !entry.rows || !entry.rows.length) return { eui: 0, hLim1: 0 };
+      if (!entry) return { eui: 0, hLim1: 0, isS97Only: false, hasHb: false, hbHeat: 0, hbGains: 0 };
+      const hb = entry.heatBalance;
+      const hasHb = Boolean(hb && hb.source !== "demo" && Array.isArray(hb.monthly));
+      let hbHeat = 0, hbGains = 0;
+      if (hasHb) {
+        const keys = ["heating", "cooling", "infiltration", "venting", "sunRad", "people", "equipment", "lighting", "transmission", "mixing", "ventilation"];
+        const sums = {};
+        keys.forEach(k => sums[k] = 0);
+        hb.monthly.forEach(m => keys.forEach(k => sums[k] += (m[k] || 0)));
+        hbHeat = Math.max(0, sums.heating);
+        keys.forEach(k => { if (sums[k] > 0) hbGains += sums[k]; });
+      }
+      if (entry.isS97Only) {
+        return { eui: hbHeat / Math.max(5, state.energyArea || 24), hLim1: 0, isS97Only: true, hasHb: true, hbHeat, hbGains };
+      }
+      if (!entry.rows || !entry.rows.length) return { eui: 0, hLim1: 0, isS97Only: false, hasHb, hbHeat, hbGains };
       const en = computeEnergySummaryForData(entry.rows, Boolean(entry.hasMeasuredEnergy));
       let hLim1 = 0;
       for (const r of entry.rows) {
         if (isHourInOccupancy(r) && getTemp(r) > state.limit1) hLim1++;
       }
-      return { eui: en.eui, hLim1 };
+      return { eui: en.eui, hLim1, isS97Only: false, hasHb, hbHeat, hbGains };
     }
 
     function syncCompareControls() {
@@ -1911,13 +2023,16 @@
       const aBtn = document.getElementById("adaptiveCompareBtn");
       const aBarsBtn = document.getElementById("adaptiveBarsBtn");
       const eBtn = document.getElementById("energyCompareBtn");
+      const hbBtn = document.getElementById("hbCompareBtn");
       if (aBtn) aBtn.textContent = `Compare (${n})`;
       if (aBarsBtn) aBarsBtn.textContent = `Category Bars (${n})`;
       if (eBtn) eBtn.textContent = `Compare (${n})`;
+      if (hbBtn) hbBtn.textContent = `Compare (${n})`;
 
       if (n > 0) {
         if (!state.simulations.some(s => s.id === state.adaptiveBaselineId)) state.adaptiveBaselineId = state.simulations[0].id;
         if (!state.simulations.some(s => s.id === state.energyBaselineId)) state.energyBaselineId = state.simulations[0].id;
+        if (!state.simulations.some(s => s.id === state.hbBaselineId)) state.hbBaselineId = state.simulations[0].id;
       }
 
       const fillSel = (selId, currentVal) => {
@@ -1934,6 +2049,7 @@
       };
       fillSel("adaptiveBaselineSelect", state.adaptiveBaselineId);
       fillSel("energyBaselineSelect", state.energyBaselineId);
+      fillSel("hbBaselineSelect", state.hbBaselineId);
 
       const syncMode = (switchId, mode, wrapId) => {
         const sw = document.getElementById(switchId);
@@ -1947,6 +2063,7 @@
       const barsCtrl = document.getElementById("adaptiveBarsControls");
       if (barsCtrl) barsCtrl.style.display = state.adaptiveMode === "bars" ? "flex" : "none";
       syncMode("energyModeSwitch", state.energyMode, "energyBaselineWrap");
+      syncMode("hbModeSwitch", state.hbMode, "hbBaselineWrap");
       const solarWrap = document.getElementById("energyShowSolarWrap");
       if (solarWrap) solarWrap.style.display = state.energyMode === "compare" ? "none" : "flex";
     }
@@ -2011,7 +2128,11 @@
 
         const metaEl = document.createElement("div");
         metaEl.className = "sim-meta";
-        metaEl.textContent = `${formatDK(m.eui, 1)} kWh/m² · ${m.hLim1}h >${formatDK(state.limit1, 0)}°C`;
+        if (m.isS97Only) {
+          metaEl.textContent = `Heat ${formatDK(m.hbHeat, 0)} kWh · Gains ${formatDK(m.hbGains, 0)} kWh · .s97`;
+        } else {
+          metaEl.textContent = `${formatDK(m.eui, 1)} kWh/m² · ${m.hLim1}h >${formatDK(state.limit1, 0)}°C${m.hasHb ? " · +HB" : ""}`;
+        }
 
         info.appendChild(nameEl);
         info.appendChild(metaEl);
@@ -2142,12 +2263,36 @@
       if (sim && !sim.isDemo) saveSimulationsToStorage();
     }
 
+    function normalizeSimKey(str) {
+      return String(str || "").toLowerCase().replace(/[^a-z0-9æøå]+/g, "");
+    }
+
     function finalizeZonesData(zonesData, preferTop = false, sourceLabel = null, isDemo = false) {
       const zoneNames = Object.keys(zonesData);
       const defaultName = (sourceLabel && sourceLabel.trim()) || zoneNames[0] || `Simulation ${state.nextSimId}`;
       // Replace untouched demo simulation when the user loads their first real file
       if (!isDemo && state.simulations.length === 1 && state.simulations[0].isDemo) {
         state.simulations = [];
+      }
+      // If a matching .s97-only sim exists and we're loading hourly .g97/.txt data, merge heatBalance onto the richer hourly sim
+      const incomingIsS97Only = zoneNames.every(zn => Boolean(zonesData[zn]?.isS97Only));
+      if (!isDemo && !incomingIsS97Only && sourceLabel) {
+        const key = normalizeSimKey(defaultName);
+        const existingIdx = state.simulations.findIndex(s => !s.isDemo && normalizeSimKey(s.name) === key && Object.values(s.zonesData || {}).every(z => z.isS97Only));
+        if (existingIdx >= 0) {
+          const oldSim = state.simulations[existingIdx];
+          const oldZones = Object.entries(oldSim.zonesData || {});
+          zoneNames.forEach((zn, zi) => {
+            const match = oldSim.zonesData[zn] || (oldZones.length === 1 ? oldZones[0][1] : (oldZones[zi] ? oldZones[zi][1] : null));
+            if (match && match.heatBalance && !zonesData[zn].heatBalance) {
+              zonesData[zn].heatBalance = match.heatBalance;
+            }
+          });
+          oldSim.zonesData = zonesData;
+          oldSim.zoneName = zonesData[oldSim.zoneName] ? oldSim.zoneName : zoneNames[0];
+          activateSimulation(oldSim.id, preferTop);
+          return;
+        }
       }
       const sim = {
         id: state.nextSimId++,
@@ -2160,6 +2305,7 @@
       if (state.simulations.length === 1) {
         state.adaptiveBaselineId = sim.id;
         state.energyBaselineId = sim.id;
+        state.hbBaselineId = sim.id;
       }
       activateSimulation(sim.id, preferTop);
     }
@@ -2340,10 +2486,18 @@
         const tempIdx = zc.tiIdx >= 0 ? zc.tiIdx : (zc.topIdx >= 0 ? zc.topIdx : zc.timeanIdx);
         const hasMeasuredEnergy = zc.qHeatIdx >= 0 || zc.htCoilIdx >= 0 || zc.qCoolIdx >= 0 || zc.qLightIdx >= 0 || zc.qEquipIdx >= 0 || zc.qFanIdx >= 0;
         const hasMeasuredCo2 = zc.co2Idx >= 0;
+        const hasHbCols = zc.qTransmisIdx >= 0 && (zc.qInfiltIdx >= 0 || zc.qVentingIdx >= 0 || zc.qVentilatIdx >= 0 || zc.qPeopleIdx >= 0);
+        const hbMonthly = hasHbCols ? Array.from({ length: 12 }, () => ({
+          heating: 0, cooling: 0, infiltration: 0, venting: 0, sunRad: 0,
+          people: 0, equipment: 0, lighting: 0, transmission: 0, mixing: 0, ventilation: 0,
+          days: 0, extSum: 0, topSum: 0, airSum: 0, rhSum: 0, co2Sum: 0
+        })) : null;
         const rows = [];
         for (let d = 0; d < nDays; d++) {
           const dm = dayMeta[d];
           const dayBase = dataStart + d * dayBytes;
+          const hm = hbMonthly ? hbMonthly[dm.month - 1] : null;
+          let dayExt = 0, dayTop = 0, dayAir = 0, dayRh = 0, dayCo2 = 0;
           for (let h = 0; h < 24; h++) {
             const readCol = (vi) => vi >= 0 ? safeFloat(dayBase + (vi * 24 + h) * 4) / varDivisors[vi] : 0;
             let ext = readCol(extIdx);
@@ -2364,18 +2518,217 @@
             const qFan = zc.qFanIdx >= 0 ? Math.max(0, readCol(zc.qFanIdx) * zc.qFanScale) : null;
             const co2 = zc.co2Idx >= 0 ? Math.max(0, readCol(zc.co2Idx)) : null;
 
+            if (hm) {
+              hm.heating += zc.qHeatIdx >= 0 ? readCol(zc.qHeatIdx) * zc.qHeatScale : 0;
+              hm.cooling += zc.qCoolIdx >= 0 ? readCol(zc.qCoolIdx) * zc.qCoolScale : 0;
+              hm.infiltration += zc.qInfiltIdx >= 0 ? readCol(zc.qInfiltIdx) * zc.qInfiltScale : 0;
+              hm.venting += zc.qVentingIdx >= 0 ? readCol(zc.qVentingIdx) * zc.qVentingScale : 0;
+              hm.sunRad += zc.qSunRadIdx >= 0 ? readCol(zc.qSunRadIdx) * zc.qSunRadScale : (zc.sunIdx >= 0 ? sun : 0);
+              hm.people += zc.qPeopleIdx >= 0 ? readCol(zc.qPeopleIdx) * zc.qPeopleScale : 0;
+              hm.equipment += zc.qEquipIdx >= 0 ? readCol(zc.qEquipIdx) * zc.qEquipScale : 0;
+              hm.lighting += zc.qLightIdx >= 0 ? readCol(zc.qLightIdx) * zc.qLightScale : 0;
+              hm.transmission += zc.qTransmisIdx >= 0 ? readCol(zc.qTransmisIdx) * zc.qTransmisScale : 0;
+              hm.mixing += zc.qMixingIdx >= 0 ? readCol(zc.qMixingIdx) * zc.qMixingScale : 0;
+              hm.ventilation += zc.qVentilatIdx >= 0 ? readCol(zc.qVentilatIdx) * zc.qVentilatScale : 0;
+              dayExt += ext; dayTop += top; dayAir += air;
+              if (zc.rhIdx >= 0) dayRh += readCol(zc.rhIdx);
+              if (co2 !== null) dayCo2 += co2;
+            }
+
             rows.push({
               year: startYear, month: dm.month, day: dm.day, hour: h + 1,
               doy: dm.doy, dow: dm.dow, ti, top, timean, air, sun, ext, wind, trm: ext,
               qHeat, htCoil, qCool, qLight, qEquip, qFan, co2
             });
           }
+          if (hm) {
+            hm.days += 1;
+            hm.extSum += dayExt / 24;
+            hm.topSum += dayTop / 24;
+            hm.airSum += dayAir / 24;
+            if (zc.rhIdx >= 0) hm.rhSum += dayRh / 24;
+            if (zc.co2Idx >= 0) hm.co2Sum += dayCo2 / 24;
+          }
         }
         const dailyTrm = computeRunningMeanOutdoorTemp(rows, daysInYear);
-        zonesData[zName] = { year: startYear, daysInYear, daysInMonth, dailyTrm, rows, hasTop: zc.topIdx >= 0, hasMeasuredEnergy, hasMeasuredCo2 };
+        const heatBalance = hasHbCols ? {
+          source: "g97", modelName: sourceLabel || zName, nDays,
+          monthly: hbMonthly, hasRh: zc.rhIdx >= 0, hasCo2: hasMeasuredCo2
+        } : null;
+        zonesData[zName] = { year: startYear, daysInYear, daysInMonth, dailyTrm, rows, hasTop: zc.topIdx >= 0, hasMeasuredEnergy, hasMeasuredCo2, heatBalance };
       }
 
       finalizeZonesData(zonesData, true, sourceLabel);
+    }
+
+    function isBSimS97Buffer(buffer) {
+      if (!buffer || buffer.byteLength < 911) return false;
+      const bytes = new Uint8Array(buffer, 0, 9);
+      return bytes[0] === 0x54 && bytes[1] === 0x73 && bytes[2] === 0x62 && bytes[3] === 0x69
+          && bytes[4] === 0x35 && bytes[5] === 0x40 && bytes[6] === 0x23 && bytes[7] === 0x34 && bytes[8] === 0x00;
+    }
+
+    function parseBSimS97Buffer(buffer, sourceLabel = null) {
+      const view = new DataView(buffer);
+      const bytes = new Uint8Array(buffer);
+      const winDec = new TextDecoder("windows-1252");
+      const readCString = (off, maxLen) => {
+        const slice = bytes.subarray(off, Math.min(bytes.length, off + maxLen));
+        const zIdx = slice.indexOf(0);
+        return winDec.decode(zIdx >= 0 ? slice.subarray(0, zIdx) : slice).trim();
+      };
+
+      const nZones = view.getUint16(9, true);
+      const dataStart = 839 + nZones * 72;
+      const stride = 4 + nZones * 152;
+      if (nZones <= 0 || dataStart >= bytes.length) {
+        alert("Invalid or empty BSim .s97 file.");
+        return false;
+      }
+
+      let startYear = view.getUint16(743, true);
+      if (startYear < 1900 || startYear > 2100) startYear = 2010;
+      const modelName = readCString(759, 64) || sourceLabel || "BSim_Model";
+
+      // Bytes 11..742 hold a 366-entry uint16 day-of-year -> record-index map (0xFFFF = not simulated)
+      const dayEntries = [];
+      for (let doy0 = 0; doy0 < 366; doy0++) {
+        const recIdx = view.getUint16(11 + doy0 * 2, true);
+        if (recIdx !== 0xFFFF && dataStart + (recIdx + 1) * stride <= bytes.length) {
+          dayEntries.push({ doy: doy0 + 1, recIdx });
+        }
+      }
+      if (dayEntries.length === 0) {
+        alert("No daily heat-balance records found in the .s97 file.");
+        return false;
+      }
+
+      const daysInYear = dayEntries.some(e => e.doy > 365) || isLeapYear(startYear) ? 366 : 365;
+      const daysInMonth = daysInYear === 366 ? [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] : getDaysInMonthForYear(startYear);
+      const doyToCal = (doy) => {
+        let rem = doy;
+        for (let m = 0; m < 12; m++) {
+          if (rem <= daysInMonth[m]) return { month: m + 1, day: rem };
+          rem -= daysInMonth[m];
+        }
+        return { month: 12, day: daysInMonth[11] };
+      };
+      const safeFloat = (off) => {
+        const v = view.getFloat32(off, true);
+        return (isFinite(v) && Math.abs(v) <= 1e9) ? v : 0;
+      };
+
+      const zoneNames = [];
+      for (let z = 0; z < nZones; z++) {
+        const zn = readCString(839 + z * 72, 64) || `Zone_${z + 1}`;
+        zoneNames.push(zn);
+      }
+
+      const hbByZone = {};
+      const zonesData = {};
+
+      for (let z = 0; z < nZones; z++) {
+        const zName = zoneNames[z];
+        const monthly = Array.from({ length: 12 }, () => ({
+          heating: 0, cooling: 0, infiltration: 0, venting: 0, sunRad: 0,
+          people: 0, equipment: 0, lighting: 0, transmission: 0, mixing: 0, ventilation: 0,
+          days: 0, extSum: 0, topSum: 0, airSum: 0, rhSum: 0, co2Sum: 0
+        }));
+        const rows = [];
+        let hasRh = false, hasCo2 = false;
+
+        for (const de of dayEntries) {
+          const cal = doyToCal(de.doy);
+          const jsDay = new Date(startYear, cal.month - 1, cal.day).getDay();
+          const dow = jsDay === 0 ? 7 : jsDay;
+          const dayOff = dataStart + de.recIdx * stride;
+          let ext = safeFloat(dayOff);
+          if (ext < -60 || ext > 60) ext = 0;
+          const zOff = dayOff + 4 + z * 152;
+
+          // Daily heat balance fields [0..10] are stored in Wh/day -> divide by 1000 for kWh
+          const qHeating = safeFloat(zOff + 0) / 1000;
+          const qCooling = safeFloat(zOff + 4) / 1000;
+          const qInfiltration = safeFloat(zOff + 8) / 1000;
+          const qVenting = safeFloat(zOff + 12) / 1000;
+          const qSunRad = safeFloat(zOff + 16) / 1000;
+          const qPeople = safeFloat(zOff + 20) / 1000;
+          const qEquipment = safeFloat(zOff + 24) / 1000;
+          const qLighting = safeFloat(zOff + 28) / 1000;
+          const qTransmission = safeFloat(zOff + 32) / 1000;
+          const qMixing = safeFloat(zOff + 36) / 1000;
+          const qVentilation = safeFloat(zOff + 40) / 1000;
+
+          const top = safeFloat(zOff + 44);
+          const air = Math.max(0, safeFloat(zOff + 48));
+          const rh = safeFloat(zOff + 52);
+          const co2 = safeFloat(zOff + 56);
+          if (rh > 0.1) hasRh = true;
+          if (co2 > 50) hasCo2 = true;
+
+          const hm = monthly[cal.month - 1];
+          hm.heating += qHeating;
+          hm.cooling += qCooling;
+          hm.infiltration += qInfiltration;
+          hm.venting += qVenting;
+          hm.sunRad += qSunRad;
+          hm.people += qPeople;
+          hm.equipment += qEquipment;
+          hm.lighting += qLighting;
+          hm.transmission += qTransmission;
+          hm.mixing += qMixing;
+          hm.ventilation += qVentilation;
+          hm.days += 1;
+          hm.extSum += ext;
+          hm.topSum += top;
+          hm.airSum += air;
+          hm.rhSum += rh;
+          hm.co2Sum += co2;
+
+          // Daily mean hourly-equivalent rows so Energy, CO2, and thermal tabs stay populated if inspected
+          const qHeatHr = Math.max(0, qHeating) / 24;
+          const qCoolHr = Math.abs(Math.min(0, qCooling)) / 24;
+          const qLightHr = Math.max(0, qLighting) / 24;
+          const qEquipHr = Math.max(0, qEquipment) / 24;
+          const sunHr = Math.max(0, qSunRad) / 24;
+          for (let h = 1; h <= 24; h++) {
+            rows.push({
+              year: startYear, month: cal.month, day: cal.day, hour: h,
+              doy: de.doy, dow, ti: top, top, timean: top, air, sun: sunHr, ext, wind: 0, trm: ext,
+              qHeat: qHeatHr, htCoil: 0, qCool: qCoolHr, qLight: qLightHr, qEquip: qEquipHr, qFan: 0,
+              co2: co2 > 50 ? co2 : null
+            });
+          }
+        }
+
+        const hb = { source: "s97", modelName, nDays: dayEntries.length, monthly, hasRh, hasCo2 };
+        hbByZone[zName] = hb;
+        const dailyTrm = computeRunningMeanOutdoorTemp(rows, daysInYear);
+        zonesData[zName] = {
+          year: startYear, daysInYear, daysInMonth, dailyTrm, rows,
+          hasTop: true, hasMeasuredEnergy: true, hasMeasuredCo2: hasCo2,
+          isS97Only: true, heatBalance: hb
+        };
+      }
+
+      // Smart pairing: if an existing non-demo simulation has the same normalized name and lacks .s97 heat balance, attach directly
+      const label = (sourceLabel && sourceLabel.trim()) || modelName;
+      const normKey = normalizeSimKey(label);
+      const matchSim = state.simulations.find(s => !s.isDemo && normalizeSimKey(s.name) === normKey && !Object.values(s.zonesData || {}).every(z => z.isS97Only));
+      if (matchSim) {
+        const hbEntries = Object.entries(hbByZone);
+        const simZoneNames = Object.keys(matchSim.zonesData || {});
+        simZoneNames.forEach((zn, idx) => {
+          const matchedHb = hbByZone[zn] || (hbEntries.length === 1 ? hbEntries[0][1] : (hbEntries[idx] ? hbEntries[idx][1] : null));
+          if (matchedHb) matchSim.zonesData[zn].heatBalance = matchedHb;
+        });
+        activateSimulation(matchSim.id, false);
+        saveSimulationsToStorage();
+        return "paired";
+      }
+
+      finalizeZonesData(zonesData, true, label);
+      return "created";
     }
 
     /*************************************************************************
@@ -3789,6 +4142,7 @@
       `;
     }
 
+
     function renderAdaptiveBarsSVG(kpis, t) {
       const sims = state.simulations;
       if (!sims.length) return "";
@@ -4884,6 +5238,7 @@
       `;
     }
 
+
     function renderEnergySVG(kpis, t) {
       if (state.energyMode === "compare") {
         return renderEnergyCompareSVG(kpis, t);
@@ -5370,6 +5725,7 @@
         </svg>
       `;
     }
+
 
     /*************************************************************************
      * 13C. VISUALIZATION 7: CO2 CONCENTRATION & INDOOR AIR QUALITY BOARD
@@ -5886,6 +6242,877 @@
       `;
     }
 
+    /*************************************************************************
+     * 13D. VISUALIZATION 8: ZONE HEAT BALANCE (.s97 / .g97)
+     *************************************************************************/
+    const HB_COMP_DEFS = [
+      { key: "heating",      bsim: "qHeating",      label: "Heating",      short: "Heat",   group: "active" },
+      { key: "sunRad",       bsim: "qSunRad",       label: "Solar Gain",   short: "Solar",  group: "solar" },
+      { key: "people",       bsim: "qPeople",       label: "People",       short: "People", group: "internal" },
+      { key: "equipment",    bsim: "qEquipment",    label: "Equipment",    short: "Equip",  group: "internal" },
+      { key: "lighting",     bsim: "qLighting",     label: "Lighting",     short: "Light",  group: "internal" },
+      { key: "mixing",       bsim: "qMixing",       label: "Zone Mixing",  short: "Mixing", group: "mixing" },
+      { key: "transmission", bsim: "qTransmission", label: "Transmission", short: "Trans",  group: "envelope" },
+      { key: "infiltration", bsim: "qInfiltration", label: "Infiltration", short: "Infilt", group: "envelope" },
+      { key: "venting",      bsim: "qVenting",      label: "Venting",      short: "Venting",group: "airflow" },
+      { key: "ventilation",  bsim: "qVentilation",  label: "Ventilation",  short: "Ventil", group: "airflow" },
+      { key: "cooling",      bsim: "qCooling",      label: "Cooling",      short: "Cool",   group: "active" }
+    ];
+
+    function getHeatBalanceColors(t) {
+      if (state.theme === "mono") {
+        return {
+          heating: "#D93025", sunRad: "#666666", people: "#333333", equipment: "#888888", lighting: "#ADADAD",
+          mixing: "#525252", transmission: "#1F1F1F", infiltration: "#737373", venting: "#9A9A9A", ventilation: "#444444", cooling: "#B8332A"
+        };
+      }
+      if (state.theme === "blueprint") {
+        return {
+          heating: "#FF7B47", sunRad: "#F5C451", people: "#E8936C", equipment: "#C2A68C", lighting: "#EAD084",
+          mixing: "#B388EB", transmission: "#4CC38A", infiltration: "#5A8EC2", venting: "#6DD5FA", ventilation: "#2FA4B8", cooling: "#4CD4E0"
+        };
+      }
+      if (state.theme === "fjord") {
+        return {
+          heating: "#C9643B", sunRad: "#D49A35", people: "#D47E63", equipment: "#8A7968", lighting: "#D9B96E",
+          mixing: "#6E6582", transmission: "#2C6B56", infiltration: "#4F8396", venting: "#7AA8B5", ventilation: "#2B586E", cooling: "#3E8FA3"
+        };
+      }
+      return {
+        heating: "#C85A32", sunRad: "#D99B26", people: "#D97C5E", equipment: "#847264", lighting: "#CFAF68",
+        mixing: "#6D597A", transmission: "#2E6F40", infiltration: "#4B6B7A", venting: "#75A1B0", ventilation: "#2B5B6C", cooling: "#3E7B8B"
+      };
+    }
+
+    function getHbPeriodInfo(period) {
+      const p = period || "year";
+      if (p === "heating") return { months: [10, 11, 12, 1, 2, 3], label: "Heating Season (Oct–Mar)", short: "Oct–Mar" };
+      if (p === "cooling") return { months: [4, 5, 6, 7, 8, 9], label: "Cooling Season (Apr–Sep)", short: "Apr–Sep" };
+      if (p === "winter")  return { months: [12, 1, 2], label: "Winter Peak (Dec–Feb)", short: "Dec–Feb" };
+      if (p === "summer")  return { months: [6, 7, 8], label: "Summer Peak (Jun–Aug)", short: "Jun–Aug" };
+      const mm = p.match(/^m(\d+)$/);
+      if (mm) {
+        const mi = Math.max(1, Math.min(12, parseInt(mm[1], 10)));
+        return { months: [mi], label: MONTH_FULL[mi - 1], short: MONTH_NAMES[mi - 1] };
+      }
+      return { months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], label: "Full Year (Annual)", short: "Annual" };
+    }
+
+    function niceAxisStep(maxVal, targetTicks = 4) {
+      const raw = Math.max(1e-6, maxVal) / Math.max(1, targetTicks);
+      const pow = Math.pow(10, Math.floor(Math.log10(raw)));
+      const norm = raw / pow;
+      if (norm <= 1) return pow;
+      if (norm <= 2) return 2 * pow;
+      if (norm <= 2.5) return 2.5 * pow;
+      if (norm <= 5) return 5 * pow;
+      return 10 * pow;
+    }
+
+    function computeHeatBalanceSummaryForEntry(entry, periodOverride = null) {
+      const hb = entry && entry.heatBalance;
+      if (!hb || !Array.isArray(hb.monthly) || hb.monthly.length !== 12) return null;
+      const pInfo = getHbPeriodInfo(periodOverride || state.hbPeriod);
+      const activeSet = new Set(pInfo.months);
+      const area = Math.max(5, Number(state.energyArea) || 24);
+      const unitMode = state.hbUnit || "total";
+
+      const sumMonths = (monthNums) => {
+        const out = { days: 0, extSum: 0, topSum: 0, airSum: 0, rhSum: 0, co2Sum: 0, activeMonths: 0 };
+        HB_COMP_DEFS.forEach(c => out[c.key] = 0);
+        monthNums.forEach(mNum => {
+          const m = hb.monthly[mNum - 1];
+          if (!m) return;
+          if (m.days > 0) out.activeMonths += 1;
+          out.days += (m.days || 0);
+          out.extSum += (m.extSum || 0);
+          out.topSum += (m.topSum || 0);
+          out.airSum += (m.airSum || 0);
+          out.rhSum += (m.rhSum || 0);
+          out.co2Sum += (m.co2Sum || 0);
+          HB_COMP_DEFS.forEach(c => out[c.key] += (m[c.key] || 0));
+        });
+        return out;
+      };
+
+      const totals = sumMonths(pInfo.months);
+      const winter = sumMonths([10, 11, 12, 1, 2, 3]);
+      const summer = sumMonths([4, 5, 6, 7, 8, 9]);
+      const divisor = unitMode === "specific" ? area : (unitMode === "monthmean" ? Math.max(1, totals.activeMonths || pInfo.months.length) : 1);
+      const monthDivisor = unitMode === "specific" ? area : 1;
+      const unitLbl = unitMode === "specific" ? "kWh/m²" : (unitMode === "monthmean" ? "kWh/mo" : "kWh");
+      const monthUnitLbl = unitMode === "specific" ? "kWh/m²" : "kWh";
+      const dec = unitMode === "specific" ? 1 : 0;
+
+      let totalGains = 0, totalLosses = 0;
+      const gainsList = [];
+      const lossesList = [];
+      HB_COMP_DEFS.forEach(c => {
+        const v = totals[c.key] || 0;
+        if (v > 0.05) {
+          totalGains += v;
+          gainsList.push({ ...c, val: v });
+        } else if (v < -0.05) {
+          totalLosses += v;
+          lossesList.push({ ...c, val: v });
+        }
+      });
+      gainsList.sort((a, b) => b.val - a.val);
+      lossesList.sort((a, b) => a.val - b.val);
+
+      const dSafe = Math.max(1, totals.days);
+      return {
+        hb, pInfo, activeSet, area, unitMode, divisor, monthDivisor, unitLbl, monthUnitLbl, dec,
+        totals, winter, summer, totalGains, totalLosses,
+        netError: totalGains + totalLosses,
+        gainsList, lossesList,
+        avgExt: totals.extSum / dSafe,
+        avgTop: totals.topSum / dSafe,
+        avgAir: totals.airSum / dSafe,
+        avgRh: hb.hasRh ? totals.rhSum / dSafe : null,
+        avgCo2: hb.hasCo2 ? totals.co2Sum / dSafe : null
+      };
+    }
+
+    function fmtHbSigned(val, dec = 0) {
+      const sign = val > 0.005 ? "+" : (val < -0.005 ? "−" : "");
+      return `${sign}${formatDK(Math.abs(val), dec)}`;
+    }
+
+    function renderHeatBalanceCompareSVG(kpis, t) {
+      const W = 1200, H = 820;
+      const pInfo = getHbPeriodInfo(state.hbPeriod);
+      const hbSims = state.simulations
+        .map((sim, idx) => ({ sim, idx, color: getSimColor(idx, t), sum: computeHeatBalanceSummaryForEntry(getSimEntry(sim)) }))
+        .filter(item => item.sum !== null);
+
+      if (hbSims.length === 0) {
+        return renderHeatBalanceEmptySVG(kpis, t);
+      }
+
+      const refItem = hbSims.find(s => s.sim.id === state.hbBaselineId) || hbSims[0];
+      const unitLbl = refItem.sum.unitLbl;
+      const monthUnitLbl = refItem.sum.monthUnitLbl;
+      const dec = refItem.sum.dec;
+
+      // Aggregate grouped design terms for Panel A so comparison stays readable across 2-6 variants
+      const cmpGroups = [
+        { key: "heating",      label: "Heating",      getVal: (tot) => tot.heating },
+        { key: "sunRad",       label: "Solar",        getVal: (tot) => tot.sunRad },
+        { key: "internal",     label: "Internal",     getVal: (tot) => tot.people + tot.equipment + tot.lighting },
+        { key: "transmission", label: "Transmission", getVal: (tot) => tot.transmission },
+        { key: "infiltration", label: "Infiltration", getVal: (tot) => tot.infiltration },
+        { key: "venting",      label: "Venting",      getVal: (tot) => tot.venting },
+        { key: "ventilation",  label: "Ventilation",  getVal: (tot) => tot.ventilation }
+      ];
+      if (hbSims.some(s => Math.abs(s.sum.totals.cooling) > 0.5)) {
+        cmpGroups.push({ key: "cooling", label: "Cooling", getVal: (tot) => tot.cooling });
+      }
+      if (hbSims.some(s => Math.abs(s.sum.totals.mixing) > 0.5)) {
+        cmpGroups.push({ key: "mixing", label: "Mixing", getVal: (tot) => tot.mixing });
+      }
+
+      const focusKey = cmpGroups.some(g => g.key === state.hbFocusComp) ? state.hbFocusComp : "heating";
+      const focusGroup = cmpGroups.find(g => g.key === focusKey) || cmpGroups[0];
+
+      // =========================================================================
+      // PANEL A: GROUPED DIVERGING COMPONENT COMPARISON (TOP FULL WIDTH)
+      // =========================================================================
+      const pX = 104, pY = 140, pW = 1046, pH = 236;
+      let maxPos = 0, maxNeg = 0;
+      cmpGroups.forEach(g => {
+        hbSims.forEach(s => {
+          const v = g.getVal(s.sum.totals) / s.sum.divisor;
+          if (v > maxPos) maxPos = v;
+          if (v < maxNeg) maxNeg = v;
+        });
+      });
+      const absMaxPos = Math.max(1, maxPos * 1.16);
+      const absMaxNeg = Math.max(1, Math.abs(maxNeg) * 1.16);
+      const stepA = niceAxisStep(Math.max(absMaxPos, absMaxNeg), 3);
+      const yMaxA = Math.max(stepA, Math.ceil(absMaxPos / stepA) * stepA);
+      const yMinA = -Math.max(stepA, Math.ceil(absMaxNeg / stepA) * stepA);
+      const mapYA = (v) => pY + ((yMaxA - v) / (yMaxA - yMinA)) * pH;
+      const yZeroA = mapYA(0);
+
+      let gridA = "";
+      for (let v = yMinA; v <= yMaxA + stepA * 0.01; v += stepA) {
+        const y = mapYA(v);
+        if (y < pY - 1 || y > pY + pH + 1) continue;
+        const isZero = Math.abs(v) < stepA * 0.05;
+        gridA += `
+          <line x1="${pX}" y1="${y.toFixed(1)}" x2="${pX + pW}" y2="${y.toFixed(1)}" stroke="${isZero ? t.text : t.grid}" stroke-width="${isZero ? 1.1 : 0.6}" stroke-dasharray="${isZero ? 'none' : '3,3'}"/>
+          <text x="${pX - 8}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="${isZero ? t.text : t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="${isZero ? '700' : '400'}">${isZero ? '0' : fmtHbSigned(v, dec === 1 && stepA < 2 ? 1 : 0)}</text>
+        `;
+      }
+
+      const grpW = pW / cmpGroups.length;
+      const innerPad = 14;
+      const barGap = 3;
+      const barW = Math.min(26, Math.max(7, (grpW - innerPad * 2 - barGap * (hbSims.length - 1)) / Math.max(1, hbSims.length)));
+      let barsA = "";
+      let hitsA = "";
+
+      cmpGroups.forEach((g, gi) => {
+        const gx = pX + gi * grpW;
+        const gcx = gx + grpW / 2;
+        const totalBarsW = hbSims.length * barW + (hbSims.length - 1) * barGap;
+        const startX = gcx - totalBarsW / 2;
+        const isSel = g.key === focusKey;
+
+        if (isSel) {
+          barsA += `<rect x="${(gx + 3).toFixed(1)}" y="${pY + 1}" width="${(grpW - 6).toFixed(1)}" height="${pH - 2}" fill="${t.accent}" fill-opacity="0.05" stroke="${t.accent}" stroke-opacity="0.35" stroke-width="0.8" stroke-dasharray="3,2"/>`;
+        }
+
+        const tipLines = [];
+        hbSims.forEach((s, si) => {
+          const val = g.getVal(s.sum.totals) / s.sum.divisor;
+          const refVal = g.getVal(refItem.sum.totals) / refItem.sum.divisor;
+          const bx = startX + si * (barW + barGap);
+          const yV = mapYA(val);
+          const topY = Math.min(yZeroA, yV);
+          const bh = Math.max(Math.abs(val) > 0.01 ? 1.5 : 0, Math.abs(yV - yZeroA));
+          const isRef = s.sim.id === refItem.sim.id;
+          barsA += `<rect x="${bx.toFixed(1)}" y="${topY.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" fill="${s.color}" fill-opacity="${isRef ? '1' : '0.88'}" rx="1.2"/>`;
+          if (hbSims.length <= 3 && Math.abs(val) > 0.05) {
+            const lblY = val >= 0 ? Math.max(pY + 10, topY - 4) : Math.min(pY + pH - 4, topY + bh + 9);
+            barsA += `<text x="${(bx + barW / 2).toFixed(1)}" y="${lblY.toFixed(1)}" text-anchor="middle" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="600">${formatDK(val, dec)}</text>`;
+          }
+          const deltaStr = isRef ? "baseline" : `${fmtHbSigned(val - refVal, dec)} ${unitLbl}`;
+          tipLines.push(`${s.sim.name}: ${fmtHbSigned(val, dec)} ${unitLbl} (${deltaStr})`);
+        });
+
+        barsA += `<text x="${gcx.toFixed(1)}" y="${pY + pH + 15}" text-anchor="middle" fill="${isSel ? t.accent : t.text}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="${isSel ? '700' : '600'}">${g.label.toUpperCase()}${isSel ? ' ●' : ''}</text>`;
+        hitsA += `<rect class="hm-cell hb-comp-row" data-export-ignore="true" data-mode="hbcmp" data-comp="${g.key}" data-title="${g.label} (${pInfo.short})" data-lines="${escapeXml(tipLines.join('||'))}" x="${gx.toFixed(1)}" y="${pY}" width="${grpW.toFixed(1)}" height="${pH + 20}" fill="transparent" style="cursor:pointer;"/>`;
+      });
+
+      // Variant legend top right of Panel A
+      let legA = "";
+      let lx = 1150;
+      const maxLegChars = hbSims.length > 4 ? 15 : 20;
+      for (let i = hbSims.length - 1; i >= 0; i--) {
+        const s = hbSims[i];
+        const shortN = s.sim.name.length > maxLegChars ? s.sim.name.slice(0, maxLegChars - 1) + "…" : s.sim.name;
+        const lbl = shortN + (s.sim.id === refItem.sim.id ? " ★" : "");
+        const estW = lbl.length * 5.1 + 20;
+        lx -= estW;
+        legA += `<rect x="${lx.toFixed(1)}" y="110" width="9" height="8" rx="1.5" fill="${s.color}"/><text x="${(lx + 13).toFixed(1)}" y="117" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="${s.sim.id === refItem.sim.id ? '700' : '500'}">${escapeXml(lbl)}</text>`;
+      }
+
+      // =========================================================================
+      // PANEL B: MONTHLY PROFILE FOR SELECTED COMPONENT ACROSS VARIANTS (BOTTOM LEFT)
+      // =========================================================================
+      const bX = 96, bY = 446, bW = 492, bH = 208;
+      let mMin = 0, mMax = 0;
+      hbSims.forEach(s => {
+        s.sum.hb.monthly.forEach(m => {
+          const v = focusGroup.getVal(m) / s.sum.monthDivisor;
+          if (v > mMax) mMax = v;
+          if (v < mMin) mMin = v;
+        });
+      });
+      if (mMax === 0 && mMin === 0) mMax = 10;
+      const mSpan = Math.max(1, Math.max(mMax, Math.abs(mMin)) * 1.15);
+      const stepB = niceAxisStep(mSpan, 3);
+      const yMaxB = mMax > 0.01 ? Math.ceil((mMax * 1.15) / stepB) * stepB : 0;
+      const yMinB = mMin < -0.01 ? -Math.ceil((Math.abs(mMin) * 1.15) / stepB) * stepB : 0;
+      const safeRangeB = Math.max(stepB, yMaxB - yMinB);
+      const mapYB = (v) => bY + ((yMaxB - v) / safeRangeB) * bH;
+
+      let gridB = "";
+      for (let v = yMinB; v <= yMaxB + stepB * 0.01; v += stepB) {
+        const y = mapYB(v);
+        if (y < bY - 1 || y > bY + bH + 1) continue;
+        const isZero = Math.abs(v) < stepB * 0.05;
+        gridB += `
+          <line x1="${bX}" y1="${y.toFixed(1)}" x2="${bX + bW}" y2="${y.toFixed(1)}" stroke="${isZero ? t.text : t.grid}" stroke-width="${isZero ? 1 : 0.6}" stroke-dasharray="${isZero ? 'none' : '3,3'}"/>
+          <text x="${bX - 7}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">${isZero ? '0' : formatDK(v, dec === 1 && stepB < 2 ? 1 : 0)}</text>
+        `;
+      }
+
+      const mSlot = bW / 12;
+      let linesB = "";
+      hbSims.forEach(s => {
+        const pts = s.sum.hb.monthly.map((m, mi) => {
+          const cx = bX + (mi + 0.5) * mSlot;
+          const cy = mapYB(focusGroup.getVal(m) / s.sum.monthDivisor);
+          return `${cx.toFixed(1)},${cy.toFixed(1)}`;
+        });
+        const isRef = s.sim.id === refItem.sim.id;
+        linesB += `<polyline points="${pts.join(" ")}" fill="none" stroke="${s.color}" stroke-width="${isRef ? 2.2 : 1.7}" stroke-dasharray="${isRef ? 'none' : 'none'}"/>`;
+        pts.forEach(pt => {
+          const [px, py] = pt.split(",");
+          linesB += `<circle cx="${px}" cy="${py}" r="2.4" fill="${t.bg}" stroke="${s.color}" stroke-width="1.4"/>`;
+        });
+      });
+
+      let hitsB = "";
+      for (let mi = 0; mi < 12; mi++) {
+        const cx = bX + (mi + 0.5) * mSlot;
+        linesB += `<text x="${cx.toFixed(1)}" y="${bY + bH + 14}" text-anchor="middle" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="600">${MONTH_NAMES[mi]}</text>`;
+        const tipLines = hbSims.map(s => {
+          const v = focusGroup.getVal(s.sum.hb.monthly[mi]) / s.sum.monthDivisor;
+          return `${s.sim.name}: ${fmtHbSigned(v, dec)} ${monthUnitLbl}`;
+        });
+        hitsB += `<rect class="hm-cell" data-export-ignore="true" data-mode="hbcmp" data-title="${MONTH_FULL[mi]} · ${focusGroup.label}" data-lines="${escapeXml(tipLines.join('||'))}" x="${(bX + mi * mSlot).toFixed(1)}" y="${bY}" width="${mSlot.toFixed(1)}" height="${bH}" fill="transparent"/>`;
+      }
+
+      // =========================================================================
+      // PANEL C: ITERATION DELTA MATRIX VS. BASELINE (BOTTOM RIGHT)
+      // =========================================================================
+      const cX = 616, cY = 446, cW = 534, cH = 222;
+      const refHeat = refItem.sum.totals.heating / refItem.sum.divisor;
+      const refEnv = (refItem.sum.totals.transmission + refItem.sum.totals.infiltration) / refItem.sum.divisor;
+      const refAir = (refItem.sum.totals.ventilation + refItem.sum.totals.venting) / refItem.sum.divisor;
+      const refSun = refItem.sum.totals.sunRad / refItem.sum.divisor;
+      const refTurn = refItem.sum.totalGains / refItem.sum.divisor;
+
+      const shownSims = hbSims.slice(0, 6);
+      let rowsC = "";
+      shownSims.forEach((s, ri) => {
+        const ry = 54 + ri * 28;
+        const isRef = s.sim.id === refItem.sim.id;
+        const heat = s.sum.totals.heating / s.sum.divisor;
+        const env = (s.sum.totals.transmission + s.sum.totals.infiltration) / s.sum.divisor;
+        const air = (s.sum.totals.ventilation + s.sum.totals.venting) / s.sum.divisor;
+        const sun = s.sum.totals.sunRad / s.sum.divisor;
+        const turn = s.sum.totalGains / s.sum.divisor;
+        const dHeat = heat - refHeat;
+        const dHeatCol = Math.abs(dHeat) < 0.05 ? t.muted : (dHeat < 0 ? t.ok : t.cat3);
+        const nm = s.sim.name.length > 18 ? s.sim.name.slice(0, 17) + "…" : s.sim.name;
+
+        rowsC += `
+          ${ri > 0 ? `<line x1="14" y1="${ry - 16}" x2="${cW - 14}" y2="${ry - 16}" stroke="${t.grid}" stroke-width="0.6"/>` : ''}
+          <circle cx="22" cy="${ry - 3}" r="3.5" fill="${s.color}"/>
+          <text x="31" y="${ry}" fill="${t.text}" font-family="'Inter', sans-serif" font-size="10" font-weight="${isRef ? '700' : '500'}">${escapeXml(nm)}${isRef ? ' ★' : ''}</text>
+          <text x="234" y="${ry}" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="600">${formatDK(heat, dec)}</text>
+          <text x="296" y="${ry}" text-anchor="end" fill="${isRef ? t.muted : dHeatCol}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">${isRef ? 'base' : fmtHbSigned(dHeat, dec)}</text>
+          <text x="372" y="${ry}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9">${formatDK(env, dec)}</text>
+          <text x="448" y="${ry}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9">${formatDK(air, dec)}</text>
+          <text x="518" y="${ry}" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="9">${formatDK(turn, dec)}</text>
+        `;
+      });
+
+      // Bottom KPI Strip
+      const bestHeat = hbSims.reduce((b, s) => (s.sum.totals.heating / s.sum.divisor < b.sum.totals.heating / b.sum.divisor ? s : b), hbSims[0]);
+      const bestEnv = hbSims.reduce((b, s) => (Math.abs((s.sum.totals.transmission + s.sum.totals.infiltration) / s.sum.divisor) < Math.abs((b.sum.totals.transmission + b.sum.totals.infiltration) / b.sum.divisor) ? s : b), hbSims[0]);
+      const bestSun = hbSims.reduce((b, s) => (s.sum.totals.sunRad / s.sum.divisor > b.sum.totals.sunRad / b.sum.divisor ? s : b), hbSims[0]);
+      const bestDeltaVal = (bestHeat.sum.totals.heating / bestHeat.sum.divisor) - refHeat;
+      const bestDeltaPct = refHeat > 0.05 ? Math.round((bestDeltaVal / refHeat) * 100) : 0;
+
+      const kpiItems = [
+        { label: "LOWEST HEATING DEMAND", value: `${formatDK(bestHeat.sum.totals.heating / bestHeat.sum.divisor, dec)} ${unitLbl}`, sub: escapeXml(bestHeat.sim.name), col: t.ok },
+        { label: "BEST Δ VS. BASELINE", value: bestHeat.sim.id === refItem.sim.id ? "Baseline lowest" : `${fmtHbSigned(bestDeltaVal, dec)} ${unitLbl}`, sub: bestHeat.sim.id === refItem.sim.id ? escapeXml(refItem.sim.name) : `${bestDeltaPct}% vs. ${escapeXml(refItem.sim.name)}`, col: bestDeltaVal < -0.05 ? t.ok : t.text },
+        { label: "LOWEST ENVELOPE LOSS", value: `${formatDK((bestEnv.sum.totals.transmission + bestEnv.sum.totals.infiltration) / bestEnv.sum.divisor, dec)} ${unitLbl}`, sub: `${escapeXml(bestEnv.sim.name)} (Trans+Inf)`, col: t.air },
+        { label: "HIGHEST SOLAR GAIN", value: `+${formatDK(bestSun.sum.totals.sunRad / bestSun.sum.divisor, dec)} ${unitLbl}`, sub: escapeXml(bestSun.sim.name), col: t.sun }
+      ];
+      let reportKpiSvg = "";
+      kpiItems.forEach((item, idx) => {
+        const kx = 50 + idx * 282;
+        reportKpiSvg += `
+          <g transform="translate(${kx}, 714)">
+            ${idx > 0 ? `<line x1="-18" y1="2" x2="-18" y2="54" stroke="${t.grid}" stroke-width="1"/>` : ''}
+            <text x="0" y="10" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600" letter-spacing="0.6">${item.label}</text>
+            <text x="0" y="35" fill="${item.col}" font-family="'Inter', sans-serif" font-size="19" font-weight="700" letter-spacing="-0.4">${item.value}</text>
+            <text x="0" y="52" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5">${item.sub}</text>
+          </g>
+        `;
+      });
+
+      return `
+        <svg id="exportedSvg" class="main-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+          <rect width="${W}" height="${H}" fill="${t.bg}"/>
+          ${buildBoardHeader(
+            `08 // HEAT BALANCE — DESIGN ITERATION COMPARISON (${hbSims.length} VARIANTS)`,
+            `Comparing ${pInfo.label} heat flows (${unitLbl}) against reference "${escapeXml(refItem.sim.name)}" · Click any group in Panel A to inspect its monthly curve`,
+            kpis, t, `BSIM HEAT BALANCE COMPARISON // ${hbSims.length} LOADED VARIANTS`
+          )}
+
+          <!-- PANEL A -->
+          <g>
+            <text x="50" y="117" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">A // COMPONENT HEAT BALANCE BY VARIANT (${unitLbl.toUpperCase()} · CLICK GROUP TO INSPECT)</text>
+            ${legA}
+            <rect x="${pX}" y="${pY}" width="${pW}" height="${pH}" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
+            ${gridA}
+            ${barsA}
+            <rect x="${pX}" y="${pY}" width="${pW}" height="${pH}" fill="none" stroke="${t.text}" stroke-width="0.8"/>
+            <text x="${pX - 46}" y="${pY + pH / 2}" text-anchor="middle" transform="rotate(-90 ${pX - 46} ${pY + pH / 2})" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">${unitLbl.toUpperCase()}</text>
+            ${hitsA}
+          </g>
+
+          <!-- PANEL B -->
+          <g>
+            <text x="50" y="428" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">B // MONTHLY ${focusGroup.label.toUpperCase()} PROFILE (${monthUnitLbl.toUpperCase()}/MO)</text>
+            <rect x="${bX}" y="${bY}" width="${bW}" height="${bH}" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
+            ${gridB}
+            ${linesB}
+            <rect x="${bX}" y="${bY}" width="${bW}" height="${bH}" fill="none" stroke="${t.text}" stroke-width="0.8"/>
+            ${hitsB}
+          </g>
+
+          <!-- PANEL C -->
+          <g transform="translate(${cX}, ${cY})">
+            <text x="0" y="-18" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">C // VARIANT DELTA MATRIX (${unitLbl.toUpperCase()} · ★ BASELINE)</text>
+            <rect x="0" y="0" width="${cW}" height="${cH}" rx="4" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
+            <text x="20" y="24" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="700">VARIANT</text>
+            <text x="234" y="24" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="700">HEAT</text>
+            <text x="296" y="24" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="700">Δ HEAT</text>
+            <text x="372" y="24" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="700">ENVELOPE</text>
+            <text x="448" y="24" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="700">AIRFLOW</text>
+            <text x="518" y="24" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="700">TURNOVER</text>
+            <line x1="14" y1="32" x2="${cW - 14}" y2="32" stroke="${t.grid}" stroke-width="1"/>
+            ${rowsC}
+          </g>
+
+          <line x1="50" y1="698" x2="1150" y2="698" stroke="${t.grid}" stroke-width="1"/>
+          ${reportKpiSvg}
+        </svg>
+      `;
+    }
+
+    function renderHeatBalanceEmptySVG(kpis, t) {
+      const W = 1200, H = 520;
+      return `
+        <svg id="exportedSvg" class="main-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+          <rect width="${W}" height="${H}" fill="${t.bg}"/>
+          ${buildBoardHeader(
+            "08 // ZONE HEAT BALANCE",
+            "Upload a BSim .s97 heat-balance file (standalone or paired with your .g97 run) to inspect gains, losses, and design levers",
+            kpis, t
+          )}
+          <g transform="translate(50, 126)">
+            <rect x="0" y="0" width="1100" height="330" rx="6" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1.2" stroke-dasharray="6,4"/>
+            <text x="550" y="138" text-anchor="middle" fill="${t.text}" font-family="'Inter', sans-serif" font-size="16" font-weight="600">No Heat Balance Data in Active Simulation</text>
+            <text x="550" y="166" text-anchor="middle" fill="${t.muted}" font-family="'Inter', sans-serif" font-size="12">Drop one or more BSim .s97 files into the sidebar dropzone to inspect the 11-component thermal balance.</text>
+            <text x="550" y="192" text-anchor="middle" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="10">Tip: Dropping a matching .s97 file pairs it automatically with your loaded .g97 simulation.</text>
+          </g>
+        </svg>
+      `;
+    }
+
+    function renderHeatBalanceSVG(kpis, t) {
+      if (state.hbMode === "compare") {
+        return renderHeatBalanceCompareSVG(kpis, t);
+      }
+      const sim = getActiveSim();
+      const entry = getSimEntry(sim);
+      const s = computeHeatBalanceSummaryForEntry(entry);
+      if (!s) return renderHeatBalanceEmptySVG(kpis, t);
+
+      const W = 1200, H = 820;
+      const cols = getHeatBalanceColors(t);
+      const focusKey = HB_COMP_DEFS.some(c => c.key === state.hbFocusComp) ? state.hbFocusComp : null;
+      const focusDef = focusKey ? HB_COMP_DEFS.find(c => c.key === focusKey) : null;
+      const isFocused = Boolean(focusDef);
+
+      const srcTxt = s.hb.source === "s97"
+        ? `Parsed from BSim .s97 (${s.hb.nDays} days · closure Δ ${formatDK(Math.abs(s.netError / s.divisor), 1)} ${s.unitLbl})`
+        : (s.hb.source === "g97"
+            ? `Parsed from BSim .g97 heat-balance columns (${s.hb.nDays} days)`
+            : "Demo balance profile — drop a real .s97 file from BSim to replace");
+
+      // =========================================================================
+      // PANEL A: MONTHLY DIVERGING STACKED HEAT BALANCE (TOP LEFT)
+      // =========================================================================
+      const pX = 104, pY = 140, pW = 584, pH = 236;
+      const monthly = s.hb.monthly;
+      let maxMPos = 0, maxMNeg = 0;
+      monthly.forEach(m => {
+        let pos = 0, neg = 0;
+        HB_COMP_DEFS.forEach(c => {
+          if (isFocused && c.key !== focusKey) return;
+          const v = (m[c.key] || 0) / s.monthDivisor;
+          if (v > 0) pos += v;
+          else if (v < 0) neg += v;
+        });
+        if (pos > maxMPos) maxMPos = pos;
+        if (neg < maxMNeg) maxMNeg = neg;
+      });
+      const rawMaxPos = Math.max(isFocused && maxMPos === 0 ? 0 : 1, maxMPos * 1.15);
+      const rawMaxNeg = Math.max(isFocused && maxMNeg === 0 ? 0 : 1, Math.abs(maxMNeg) * 1.15);
+      const stepA = niceAxisStep(Math.max(rawMaxPos, rawMaxNeg, 1), 3);
+      const yMaxA = rawMaxPos > 0 ? Math.ceil(rawMaxPos / stepA) * stepA : stepA * 0.5;
+      const yMinA = rawMaxNeg > 0 ? -Math.ceil(rawMaxNeg / stepA) * stepA : -stepA * 0.5;
+      const mapYA = (v) => pY + ((yMaxA - v) / Math.max(1e-6, yMaxA - yMinA)) * pH;
+      const yZeroA = mapYA(0);
+
+      let gridA = "";
+      for (let v = yMinA; v <= yMaxA + stepA * 0.01; v += stepA) {
+        const y = mapYA(v);
+        if (y < pY - 1 || y > pY + pH + 1) continue;
+        const isZero = Math.abs(v) < stepA * 0.05;
+        gridA += `
+          <line x1="${pX}" y1="${y.toFixed(1)}" x2="${pX + pW}" y2="${y.toFixed(1)}" stroke="${isZero ? t.text : t.grid}" stroke-width="${isZero ? 1.1 : 0.6}" stroke-dasharray="${isZero ? 'none' : '3,3'}"/>
+          <text x="${pX - 8}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="${isZero ? t.text : t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="${isZero ? '700' : '400'}">${isZero ? '0' : fmtHbSigned(v, s.dec === 1 && stepA < 2 ? 1 : 0)}</text>
+        `;
+      }
+
+      const slotW = pW / 12;
+      const barW = Math.min(28, slotW - 14);
+      let barsA = "";
+      let hitsA = "";
+      const posOrder = ["heating", "people", "sunRad", "equipment", "lighting", "mixing", "transmission", "infiltration", "venting", "ventilation", "cooling"];
+      const negOrder = ["transmission", "infiltration", "ventilation", "venting", "cooling", "mixing", "heating", "sunRad", "people", "equipment", "lighting"];
+
+      monthly.forEach((m, mi) => {
+        const mNum = mi + 1;
+        const inPeriod = s.activeSet.has(mNum);
+        const cx = pX + (mi + 0.5) * slotW;
+        const bx = cx - barW / 2;
+        const op = inPeriod ? 1 : 0.20;
+
+        let posCum = 0;
+        posOrder.forEach(k => {
+          if (isFocused && k !== focusKey) return;
+          const v = (m[k] || 0) / s.monthDivisor;
+          if (v <= 0.001) return;
+          const yTop = mapYA(posCum + v);
+          const yBot = mapYA(posCum);
+          barsA += `<rect x="${bx.toFixed(1)}" y="${yTop.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(0.8, yBot - yTop).toFixed(1)}" fill="${cols[k]}" fill-opacity="${op}"/>`;
+          posCum += v;
+        });
+
+        let negCum = 0;
+        negOrder.forEach(k => {
+          if (isFocused && k !== focusKey) return;
+          const v = (m[k] || 0) / s.monthDivisor;
+          if (v >= -0.001) return;
+          const yTop = mapYA(negCum);
+          const yBot = mapYA(negCum + v);
+          barsA += `<rect x="${bx.toFixed(1)}" y="${yTop.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(0.8, yBot - yTop).toFixed(1)}" fill="${cols[k]}" fill-opacity="${op}"/>`;
+          negCum += v;
+        });
+
+        barsA += `<text x="${cx.toFixed(1)}" y="${pY + pH + 15}" text-anchor="middle" fill="${inPeriod ? t.text : t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="${inPeriod ? '600' : '400'}" opacity="${inPeriod ? '1' : '0.5'}">${MONTH_NAMES[mi]}</text>`;
+
+        // Build compact tooltip payload
+        const mGains = HB_COMP_DEFS.reduce((acc, c) => acc + Math.max(0, m[c.key] || 0), 0) / s.monthDivisor;
+        const mLosses = HB_COMP_DEFS.reduce((acc, c) => acc + Math.min(0, m[c.key] || 0), 0) / s.monthDivisor;
+        const topLines = HB_COMP_DEFS
+          .map(c => ({ label: c.label, val: (m[c.key] || 0) / s.monthDivisor }))
+          .filter(x => Math.abs(x.val) > 0.05)
+          .sort((a, b) => Math.abs(b.val) - Math.abs(a.val))
+          .slice(0, 7)
+          .map(x => `${x.label}: ${fmtHbSigned(x.val, s.dec)} ${s.monthUnitLbl}`);
+        const dCnt = Math.max(1, m.days || 1);
+        hitsA += `<rect class="hm-cell" data-export-ignore="true" data-mode="hbmonth" data-m="${MONTH_FULL[mi]}" data-unit="${s.monthUnitLbl}" data-gains="+${formatDK(mGains, s.dec)}" data-losses="${fmtHbSigned(mLosses, s.dec)}" data-ext="${formatDK((m.extSum || 0) / dCnt, 1)}" data-top="${formatDK((m.topSum || 0) / dCnt, 1)}" data-lines="${escapeXml(topLines.join('||'))}" x="${(pX + mi * slotW).toFixed(1)}" y="${pY}" width="${slotW.toFixed(1)}" height="${pH}" fill="transparent"/>`;
+      });
+
+      // =========================================================================
+      // PANEL B: COMPONENT BALANCE DIVERGING BARS (TOP RIGHT — BSIM UPGRADE)
+      // =========================================================================
+      const bX = 716, bY = 140, bW = 434, bH = 236;
+      const activeComps = [];
+      s.gainsList.forEach(c => activeComps.push(c));
+      if (!activeComps.some(c => c.key === "heating") && !s.lossesList.some(c => c.key === "heating")) {
+        activeComps.push({ ...HB_COMP_DEFS[0], val: 0 });
+      }
+      const splitIdx = activeComps.length;
+      s.lossesList.forEach(c => activeComps.push(c));
+
+      const maxCompGain = Math.max(0.1, ...activeComps.map(c => Math.max(0, c.val / s.divisor)));
+      const maxCompLoss = Math.max(0.1, ...activeComps.map(c => Math.max(0, -(c.val / s.divisor))));
+      const barLeft = 140, barRight = bW - 52;
+      const barSpan = barRight - barLeft;
+      const zeroRatio = Math.max(0.28, Math.min(0.72, maxCompLoss / (maxCompLoss + maxCompGain)));
+      const zeroX = barLeft + zeroRatio * barSpan;
+      const gainScale = (barRight - zeroX - 4) / maxCompGain;
+      const lossScale = (zeroX - barLeft - 4) / maxCompLoss;
+      const rowCountB = Math.max(1, activeComps.length);
+      const rowStepB = Math.min(23, (bH - 36) / rowCountB);
+      const barH = Math.min(13, Math.max(8, rowStepB - 7));
+
+      let rowsB = `
+        <text x="${zeroX - 6}" y="16" text-anchor="end" fill="${t.air}" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="700">← LOSSES</text>
+        <text x="${zeroX + 6}" y="16" text-anchor="start" fill="${t.accent}" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="700">GAINS →</text>
+        <line x1="${zeroX.toFixed(1)}" y1="22" x2="${zeroX.toFixed(1)}" y2="${bH - 12}" stroke="${t.text}" stroke-width="1"/>
+      `;
+
+      activeComps.forEach((c, idx) => {
+        const extraGap = idx >= splitIdx && splitIdx > 0 ? 6 : 0;
+        const ry = 28 + idx * rowStepB + extraGap;
+        const v = c.val / s.divisor;
+        const isSel = focusKey === c.key;
+        const rowOp = (!isFocused || isSel) ? 1 : 0.25;
+        const denom = c.val >= 0 ? Math.max(0.001, s.totalGains) : Math.max(0.001, Math.abs(s.totalLosses));
+        const pct = Math.round((Math.abs(c.val) / denom) * 100);
+        const bw = v >= 0 ? v * gainScale : Math.abs(v) * lossScale;
+        const bx = v >= 0 ? zeroX : zeroX - bw;
+        const valText = Math.abs(v) < 0.05 ? "0" : fmtHbSigned(v, s.dec);
+        const valX = v >= 0 ? Math.min(bW - 8, zeroX + bw + 5) : Math.max(92, zeroX - bw - 5);
+        const valAnchor = v >= 0 ? "start" : "end";
+
+        if (idx === splitIdx && splitIdx > 0 && splitIdx < activeComps.length) {
+          rowsB += `<line x1="12" y1="${(ry - 4).toFixed(1)}" x2="${bW - 12}" y2="${(ry - 4).toFixed(1)}" stroke="${t.grid}" stroke-width="0.7" stroke-dasharray="3,3"/>`;
+        }
+
+        rowsB += `
+          <g class="hb-comp-row hm-cell" data-comp="${c.key}" data-mode="hbcomp" data-label="${c.label}" data-bsim="${c.bsim}" data-val="${valText} ${s.unitLbl}" data-pct="${pct}%" data-side="${v >= 0 ? 'Heat Gain' : 'Heat Loss'}" style="cursor:pointer;" opacity="${rowOp}">
+            <rect x="6" y="${(ry - 2).toFixed(1)}" width="${bW - 12}" height="${(rowStepB).toFixed(1)}" fill="transparent" data-export-ignore="true"/>
+            <text x="86" y="${(ry + barH - 2).toFixed(1)}" text-anchor="end" fill="${isSel ? t.accent : t.text}" font-family="'Inter', sans-serif" font-size="9.5" font-weight="${isSel ? '700' : '500'}">${c.label}</text>
+            ${bw > 0.5 ? `<rect x="${bx.toFixed(1)}" y="${ry.toFixed(1)}" width="${Math.max(1.5, bw).toFixed(1)}" height="${barH.toFixed(1)}" rx="1.5" fill="${cols[c.key]}"/>` : ''}
+            <text x="${valX.toFixed(1)}" y="${(ry + barH - 2).toFixed(1)}" text-anchor="${valAnchor}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="${isSel ? '700' : '600'}">${valText}</text>
+          </g>
+        `;
+      });
+
+      // =========================================================================
+      // PANEL C: EQUILIBRIUM BARS & RANKED FLOW LEDGER (BOTTOM LEFT)
+      // =========================================================================
+      const cX = 50, cY = 446, cW = 535, cH = 224;
+      const eqW = cW - 165;
+      const eqX = 112;
+      const gSafe = Math.max(0.001, s.totalGains);
+      const lSafe = Math.max(0.001, Math.abs(s.totalLosses));
+
+      let gainSegs = "", lossSegs = "";
+      let gx = eqX, lx = eqX;
+      s.gainsList.forEach(c => {
+        const w = (c.val / gSafe) * eqW;
+        if (w >= 0.8) {
+          gainSegs += `<rect x="${gx.toFixed(1)}" y="18" width="${w.toFixed(1)}" height="11" fill="${cols[c.key]}" fill-opacity="${!isFocused || focusKey === c.key ? 1 : 0.22}"/>`;
+          gx += w;
+        }
+      });
+      s.lossesList.forEach(c => {
+        const w = (Math.abs(c.val) / lSafe) * eqW;
+        if (w >= 0.8) {
+          lossSegs += `<rect x="${lx.toFixed(1)}" y="34" width="${w.toFixed(1)}" height="11" fill="${cols[c.key]}" fill-opacity="${!isFocused || focusKey === c.key ? 1 : 0.22}"/>`;
+          lx += w;
+        }
+      });
+
+      let ledgerLeft = "", ledgerRight = "";
+      s.gainsList.slice(0, 6).forEach((c, idx) => {
+        const ry = 84 + idx * 22;
+        const pct = Math.round((c.val / gSafe) * 100);
+        const isSel = focusKey === c.key;
+        ledgerLeft += `
+          <g class="hb-comp-row" data-comp="${c.key}" style="cursor:pointer;" opacity="${!isFocused || isSel ? 1 : 0.28}">
+            <rect x="14" y="${ry - 12}" width="244" height="19" fill="transparent" data-export-ignore="true"/>
+            <rect x="18" y="${ry - 8}" width="8" height="8" rx="1.5" fill="${cols[c.key]}"/>
+            <text x="32" y="${ry}" fill="${t.text}" font-family="'Inter', sans-serif" font-size="10" font-weight="${isSel ? '700' : '500'}">${c.label}${isSel ? ' ●' : ''}</text>
+            <text x="214" y="${ry}" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="600">+${formatDK(c.val / s.divisor, s.dec)}</text>
+            <text x="252" y="${ry}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5">${pct}%</text>
+          </g>
+        `;
+      });
+      s.lossesList.slice(0, 6).forEach((c, idx) => {
+        const ry = 84 + idx * 22;
+        const pct = Math.round((Math.abs(c.val) / lSafe) * 100);
+        const isSel = focusKey === c.key;
+        ledgerRight += `
+          <g class="hb-comp-row" data-comp="${c.key}" style="cursor:pointer;" opacity="${!isFocused || isSel ? 1 : 0.28}">
+            <rect x="276" y="${ry - 12}" width="246" height="19" fill="transparent" data-export-ignore="true"/>
+            <rect x="282" y="${ry - 8}" width="8" height="8" rx="1.5" fill="${cols[c.key]}"/>
+            <text x="296" y="${ry}" fill="${t.text}" font-family="'Inter', sans-serif" font-size="10" font-weight="${isSel ? '700' : '500'}">${c.label}${isSel ? ' ●' : ''}</text>
+            <text x="480" y="${ry}" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="600">${fmtHbSigned(c.val / s.divisor, s.dec)}</text>
+            <text x="518" y="${ry}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5">${pct}%</text>
+          </g>
+        `;
+      });
+
+      // =========================================================================
+      // PANEL D: DESIGN PROCESS LEVERS — WINTER (OCT–MAR) VS. SUMMER (APR–SEP)
+      // =========================================================================
+      const dX = 605, dY = 446, dW = 545, dH = 224;
+      const seasonDiv = s.unitMode === "specific" ? s.area : (s.unitMode === "monthmean" ? 6 : 1);
+      const levers = [
+        { label: "Envelope (Trans+Inf)", w: (s.winter.transmission + s.winter.infiltration) / seasonDiv, su: (s.summer.transmission + s.summer.infiltration) / seasonDiv, col: cols.transmission },
+        { label: "Airflow (Vent+Venting)", w: (s.winter.ventilation + s.winter.venting) / seasonDiv, su: (s.summer.ventilation + s.summer.venting) / seasonDiv, col: cols.ventilation },
+        { label: "Internal (Ppl+Eq+Lt)", w: (s.winter.people + s.winter.equipment + s.winter.lighting) / seasonDiv, su: (s.summer.people + s.summer.equipment + s.summer.lighting) / seasonDiv, col: cols.people },
+        { label: "Solar Gain (SunRad)", w: s.winter.sunRad / seasonDiv, su: s.summer.sunRad / seasonDiv, col: cols.sunRad },
+        { label: "Active (Heat+Cool)", w: (s.winter.heating + s.winter.cooling) / seasonDiv, su: (s.summer.heating + s.summer.cooling) / seasonDiv, col: cols.heating }
+      ];
+      if (Math.abs(s.winter.mixing) + Math.abs(s.summer.mixing) > 1) {
+        levers.push({ label: "Zone Mixing", w: s.winter.mixing / seasonDiv, su: s.summer.mixing / seasonDiv, col: cols.mixing });
+      }
+
+      const maxLevAbs = Math.max(1, ...levers.flatMap(l => [Math.abs(l.w), Math.abs(l.su)]));
+      const lLeft = 154, lRight = dW - 112;
+      const lMid = lLeft + (lRight - lLeft) * 0.5;
+      const lScale = ((lRight - lLeft) * 0.47) / maxLevAbs;
+      const lStep = levers.length > 5 ? 22 : 26;
+
+      let rowsD = `
+        <line x1="${lMid.toFixed(1)}" y1="26" x2="${lMid.toFixed(1)}" y2="${26 + levers.length * lStep}" stroke="${t.text}" stroke-width="0.9"/>
+        <rect x="334" y="10" width="9" height="6" rx="1" fill="${t.text}" fill-opacity="0.85"/>
+        <text x="347" y="16" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="600">OCT–MAR</text>
+        <rect x="412" y="10" width="9" height="6" rx="1" fill="${t.text}" fill-opacity="0.32"/>
+        <text x="425" y="16" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="600">APR–SEP</text>
+      `;
+
+      levers.forEach((lv, idx) => {
+        const ry = 32 + idx * lStep;
+        const wLen = Math.abs(lv.w) * lScale;
+        const sLen = Math.abs(lv.su) * lScale;
+        const wX = lv.w >= 0 ? lMid : lMid - wLen;
+        const sX = lv.su >= 0 ? lMid : lMid - sLen;
+        rowsD += `
+          <text x="148" y="${ry + 10}" text-anchor="end" fill="${t.text}" font-family="'Inter', sans-serif" font-size="9.5" font-weight="500">${lv.label}</text>
+          <rect x="${wX.toFixed(1)}" y="${ry}" width="${Math.max(Math.abs(lv.w) > 0.05 ? 1.5 : 0, wLen).toFixed(1)}" height="6.5" rx="1" fill="${lv.col}" fill-opacity="0.92"/>
+          <rect x="${sX.toFixed(1)}" y="${ry + 7.5}" width="${Math.max(Math.abs(lv.su) > 0.05 ? 1.5 : 0, sLen).toFixed(1)}" height="6.5" rx="1" fill="${lv.col}" fill-opacity="0.35"/>
+          <text x="${dW - 14}" y="${ry + 10}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">${fmtHbSigned(lv.w, s.dec)} / ${fmtHbSigned(lv.su, s.dec)}</text>
+        `;
+      });
+
+      // Quantitative design ratios in footer of Panel D
+      const winterFreeGains = Math.max(0, s.winter.sunRad) + Math.max(0, s.winter.people) + Math.max(0, s.winter.equipment) + Math.max(0, s.winter.lighting);
+      const winterTotalIn = Math.max(0.001, winterFreeGains + Math.max(0, s.winter.heating) + Math.max(0, s.winter.mixing));
+      const freeGainPct = Math.round((winterFreeGains / winterTotalIn) * 100);
+
+      const airflowLoss = Math.abs(Math.min(0, s.totals.ventilation) + Math.min(0, s.totals.venting) + Math.min(0, s.totals.infiltration));
+      const envTransLoss = Math.abs(Math.min(0, s.totals.transmission));
+      const lossSplitDen = Math.max(0.001, airflowLoss + envTransLoss);
+      const airLossPct = Math.round((airflowLoss / lossSplitDen) * 100);
+      const transLossPct = 100 - airLossPct;
+
+      const climateStr = `Top ${formatDK(s.avgTop, 1)}° · Ext ${formatDK(s.avgExt, 1)}°${s.avgRh !== null ? ` · ${formatDK(s.avgRh, 0)}% RH` : ''}${s.avgCo2 !== null ? ` · ${formatDK(s.avgCo2, 0)} ppm` : ''}`;
+
+      // =========================================================================
+      // BOTTOM KPI STRIP (4 BOLD TYPOGRAPHIC METRICS ON WHITE)
+      // =========================================================================
+      const topGain = s.gainsList[0] || { label: "None", val: 0, key: "heating" };
+      const topGain2 = s.gainsList[1];
+      const topLoss = s.lossesList[0] || { label: "None", val: 0, key: "transmission" };
+      const topLoss2 = s.lossesList[1];
+      const heatVal = s.totals.heating / s.divisor;
+      const coolVal = Math.abs(s.totals.cooling) / s.divisor;
+      const heatShare = Math.round((Math.max(0, s.totals.heating) / gSafe) * 100);
+
+      const kpiItems = isFocused ? [
+        {
+          label: `ISOLATED: ${focusDef.label.toUpperCase()}`,
+          value: `${fmtHbSigned(s.totals[focusKey] / s.divisor, s.dec)} ${s.unitLbl}`,
+          sub: `${focusDef.bsim} · ${s.pInfo.label}`,
+          col: cols[focusKey]
+        },
+        {
+          label: "SHARE OF SIDE",
+          value: `${Math.round((Math.abs(s.totals[focusKey]) / (s.totals[focusKey] >= 0 ? gSafe : lSafe)) * 100)}%`,
+          sub: s.totals[focusKey] >= 0 ? `Of +${formatDK(s.totalGains / s.divisor, s.dec)} ${s.unitLbl} total gains` : `Of ${fmtHbSigned(s.totalLosses / s.divisor, s.dec)} ${s.unitLbl} total losses`,
+          col: t.text
+        },
+        {
+          label: "OCT–MAR (HEATING SEASON)",
+          value: `${fmtHbSigned(s.winter[focusKey] / seasonDiv, s.dec)} ${s.unitLbl}`,
+          sub: `Apr–Sep: ${fmtHbSigned(s.summer[focusKey] / seasonDiv, s.dec)} ${s.unitLbl}`,
+          col: cols[focusKey]
+        },
+        {
+          label: "CLICK ANY ROW TO RESET",
+          value: `${formatDK(s.totalGains / s.divisor, s.dec)} ${s.unitLbl}`,
+          sub: `Total zone thermal turnover (${s.pInfo.short})`,
+          col: t.muted
+        }
+      ] : [
+        {
+          label: `THERMAL TURNOVER (${s.pInfo.short.toUpperCase()})`,
+          value: `${formatDK(s.totalGains / s.divisor, s.dec)} ${s.unitLbl}`,
+          sub: `Gains = |Losses| · Area ${s.area} m² (${formatDK(s.totalGains / s.area, 1)} kWh/m²)`,
+          col: t.text
+        },
+        {
+          label: "DOMINANT GAIN DRIVER",
+          value: `${topGain.label} · ${Math.round((topGain.val / gSafe) * 100)}%`,
+          sub: `+${formatDK(topGain.val / s.divisor, s.dec)} ${s.unitLbl}${topGain2 ? ` · #2 ${topGain2.short} ${Math.round((topGain2.val / gSafe) * 100)}%` : ''}`,
+          col: cols[topGain.key] || t.accent
+        },
+        {
+          label: "DOMINANT LOSS PATH",
+          value: `${topLoss.label} · ${Math.round((Math.abs(topLoss.val) / lSafe) * 100)}%`,
+          sub: `${fmtHbSigned(topLoss.val / s.divisor, s.dec)} ${s.unitLbl}${topLoss2 ? ` · #2 ${topLoss2.short} ${Math.round((Math.abs(topLoss2.val) / lSafe) * 100)}%` : ''}`,
+          col: cols[topLoss.key] || t.air
+        },
+        {
+          label: "ACTIVE HEATING / COOLING",
+          value: `${formatDK(heatVal, s.dec)} / ${formatDK(coolVal, s.dec)} ${s.unitLbl}`,
+          sub: `Heating is ${heatShare}% of total heat input (${formatDK(s.totals.heating / s.area, 1)} kWh/m²)`,
+          col: heatVal > 0.05 ? cols.heating : t.ok
+        }
+      ];
+
+      let reportKpiSvg = "";
+      kpiItems.forEach((item, idx) => {
+        const kx = 50 + idx * 282;
+        reportKpiSvg += `
+          <g transform="translate(${kx}, 714)">
+            ${idx > 0 ? `<line x1="-18" y1="2" x2="-18" y2="54" stroke="${t.grid}" stroke-width="1"/>` : ''}
+            <text x="0" y="10" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600" letter-spacing="0.6">${item.label}</text>
+            <text x="0" y="35" fill="${item.col}" font-family="'Inter', sans-serif" font-size="19" font-weight="700" letter-spacing="-0.4">${item.value}</text>
+            <text x="0" y="52" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5">${item.sub}</text>
+          </g>
+        `;
+      });
+
+      return `
+        <svg id="exportedSvg" class="main-svg hb-svg-root" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+          <rect class="hb-bg-clear" width="${W}" height="${H}" fill="${t.bg}"/>
+          ${buildBoardHeader(
+            isFocused ? `08 // HEAT BALANCE — ${focusDef.label.toUpperCase()} (${focusDef.bsim})` : `08 // ZONE HEAT BALANCE — ${s.pInfo.label.toUpperCase()}`,
+            `Thermal gains vs. losses equilibrium, monthly profile, and winter/summer design levers (${s.unitLbl}) — ${srcTxt}`,
+            kpis, t
+          )}
+
+          <!-- PANEL A: MONTHLY DIVERGING STACK -->
+          <g>
+            <text x="50" y="117" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">A // MONTHLY HEAT BALANCE (${s.monthUnitLbl.toUpperCase()} / MONTH)</text>
+            <text x="688" y="117" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5">${isFocused ? `ISOLATED: ${focusDef.label.toUpperCase()} (CLICK BG TO RESET)` : 'GAINS (+) ABOVE ZERO · LOSSES (−) BELOW ZERO'}</text>
+            <rect x="${pX}" y="${pY}" width="${pW}" height="${pH}" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
+            ${gridA}
+            ${barsA}
+            <rect x="${pX}" y="${pY}" width="${pW}" height="${pH}" fill="none" stroke="${t.text}" stroke-width="0.8"/>
+            <text x="${pX - 46}" y="${pY + pH / 2}" text-anchor="middle" transform="rotate(-90 ${pX - 46} ${pY + pH / 2})" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">${s.monthUnitLbl.toUpperCase()} / MO</text>
+            ${hitsA}
+          </g>
+
+          <!-- PANEL B: COMPONENT BALANCE DIVERGING BARS -->
+          <g transform="translate(${bX}, ${bY})">
+            <text x="0" y="-23" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">B // COMPONENT BALANCE (${s.pInfo.short.toUpperCase()} · ${s.unitLbl.toUpperCase()})</text>
+            <rect x="0" y="0" width="${bW}" height="${bH}" rx="4" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
+            ${rowsB}
+          </g>
+
+          <!-- PANEL C: EQUILIBRIUM & FLOW LEDGER -->
+          <g transform="translate(${cX}, ${cY})">
+            <text x="0" y="-18" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">C // GAINS VS. LOSSES EQUILIBRIUM (CLICK ANY ROW TO ISOLATE)</text>
+            <rect x="0" y="0" width="${cW}" height="${cH}" rx="4" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
+            <text x="18" y="27" fill="${t.accent}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="700">GAINS (+)</text>
+            <rect x="${eqX}" y="18" width="${eqW}" height="11" rx="1.5" fill="${t.grid}"/>
+            ${gainSegs}
+            <text x="${cW - 14}" y="27" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="700">+${formatDK(s.totalGains / s.divisor, s.dec)}</text>
+
+            <text x="18" y="43" fill="${t.air}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="700">LOSSES (−)</text>
+            <rect x="${eqX}" y="34" width="${eqW}" height="11" rx="1.5" fill="${t.grid}"/>
+            ${lossSegs}
+            <text x="${cW - 14}" y="43" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="700">${fmtHbSigned(s.totalLosses / s.divisor, s.dec)}</text>
+
+            <line x1="16" y1="56" x2="${cW - 16}" y2="56" stroke="${t.grid}" stroke-width="1"/>
+            <text x="18" y="69" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="700">HEAT GAINS (${s.unitLbl})</text>
+            <text x="282" y="69" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="700">HEAT LOSSES (${s.unitLbl})</text>
+            <line x1="268" y1="62" x2="268" y2="${cH - 12}" stroke="${t.grid}" stroke-width="0.8"/>
+            ${ledgerLeft}
+            ${ledgerRight}
+          </g>
+
+          <!-- PANEL D: DESIGN PROCESS LEVERS (WINTER VS SUMMER) -->
+          <g transform="translate(${dX}, ${dY})">
+            <text x="0" y="-18" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">D // DESIGN LEVERS — WINTER VS. SUMMER (${s.unitLbl.toUpperCase()})</text>
+            <rect x="0" y="0" width="${dW}" height="${dH}" rx="4" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
+            ${rowsD}
+            <line x1="16" y1="172" x2="${dW - 16}" y2="172" stroke="${t.grid}" stroke-width="1"/>
+            <text x="18" y="191" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="600">WINTER FREE GAINS: <tspan fill="${t.text}" font-weight="700">${freeGainPct}%</tspan></text>
+            <text x="210" y="191" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="600">LOSS SPLIT: <tspan fill="${t.air}" font-weight="700">Air ${airLossPct}%</tspan> / <tspan fill="${t.ok}" font-weight="700">Trans ${transLossPct}%</tspan></text>
+            <text x="18" y="210" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">MEAN CLIMATE (${s.pInfo.short.toUpperCase()}): <tspan fill="${t.text}" font-weight="600">${climateStr}</tspan></text>
+          </g>
+
+          <!-- BOTTOM KPI STRIP -->
+          <line x1="50" y1="698" x2="1150" y2="698" stroke="${t.grid}" stroke-width="1"/>
+          ${reportKpiSvg}
+        </svg>
+      `;
+    }
+
     function renderInspectorTable() {
       const slice = getInspectorSlice();
       const rows = slice.rows;
@@ -6048,6 +7275,7 @@
       document.getElementById("inspectorContextBar").classList.toggle("visible", state.activeTab === "inspector");
       document.getElementById("energyContextBar").classList.toggle("visible", state.activeTab === "energy");
       document.getElementById("co2ContextBar").classList.toggle("visible", state.activeTab === "co2");
+      document.getElementById("heatbalanceContextBar").classList.toggle("visible", state.activeTab === "heatbalance");
       document.getElementById("bsimTablePanel").classList.toggle("visible", state.activeTab === "inspector");
 
       const enBadge = document.getElementById("energySourceBadge");
@@ -6065,6 +7293,19 @@
       if (co2Badge) {
         co2Badge.textContent = state.hasMeasuredCo2 ? "PARSED FROM BSIM CO₂" : "ESTIMATED FROM AIRCHANGE";
         co2Badge.classList.toggle("measured", state.hasMeasuredCo2);
+      }
+      const hbBadge = document.getElementById("hbSourceBadge");
+      if (hbBadge) {
+        if (state.hbMode === "compare") {
+          const hbCount = state.simulations.filter(s => Boolean(getSimEntry(s)?.heatBalance && getSimEntry(s).heatBalance.source !== "demo")).length;
+          hbBadge.textContent = hbCount > 0 ? `${hbCount}/${state.simulations.length} WITH BSIM HEAT BALANCE` : "DEMO HEAT BALANCE";
+          hbBadge.classList.toggle("measured", hbCount > 0);
+        } else {
+          const activeHb = getSimEntry(getActiveSim())?.heatBalance;
+          const src = activeHb && activeHb.source;
+          hbBadge.textContent = src === "s97" ? "PARSED FROM BSIM .S97" : (src === "g97" ? "PARSED FROM BSIM .G97" : (src === "demo" ? "DEMO HEAT BALANCE" : "NO .S97 ATTACHED"));
+          hbBadge.classList.toggle("measured", src === "s97" || src === "g97");
+        }
       }
 
       syncCompareControls();
@@ -6100,6 +7341,8 @@
         container.innerHTML = renderEnergySVG(kpis, t);
       } else if (state.activeTab === "co2") {
         container.innerHTML = renderCo2SVG(kpis, t);
+      } else if (state.activeTab === "heatbalance") {
+        container.innerHTML = renderHeatBalanceSVG(kpis, t);
       }
 
       attachTooltipListeners();
@@ -6111,6 +7354,38 @@
       elems.forEach(el => {
         el.addEventListener("mouseenter", () => {
           const mode = el.getAttribute("data-mode");
+          if (mode === "hbcmp") {
+            const title = el.getAttribute("data-title") || "HEAT BALANCE";
+            const lines = (el.getAttribute("data-lines") || "").split("||").filter(Boolean);
+            tooltip.innerHTML = `
+              <div style="color:#E8B88A; font-weight:600; margin-bottom:2px;">${escapeXml(title.toUpperCase())}</div>
+              ${lines.map(l => `<div>${escapeXml(l)}</div>`).join("")}
+            `;
+            tooltip.style.opacity = "1";
+            return;
+          }
+          if (mode === "hbmonth") {
+            const m = el.getAttribute("data-m");
+            const u = el.getAttribute("data-unit");
+            const lines = (el.getAttribute("data-lines") || "").split("||").filter(Boolean);
+            tooltip.innerHTML = `
+              <div style="color:#E8B88A; font-weight:600; margin-bottom:2px;">${escapeXml(m.toUpperCase())} · Top ${el.getAttribute("data-top")} °C / Ext ${el.getAttribute("data-ext")} °C</div>
+              <div>Total gains:  <strong>${el.getAttribute("data-gains")} ${u}</strong></div>
+              <div>Total losses: <strong>${el.getAttribute("data-losses")} ${u}</strong></div>
+              ${lines.length ? `<div style="margin-top:3px; padding-top:3px; border-top:1px solid rgba(255,255,255,0.15);">${lines.map(l => `<div>${escapeXml(l)}</div>`).join("")}</div>` : ''}
+            `;
+            tooltip.style.opacity = "1";
+            return;
+          }
+          if (mode === "hbcomp") {
+            tooltip.innerHTML = `
+              <div style="color:#E8B88A; font-weight:600; margin-bottom:2px;">${escapeXml(el.getAttribute("data-label"))} (${escapeXml(el.getAttribute("data-bsim"))})</div>
+              <div>${escapeXml(el.getAttribute("data-side"))}: <strong>${escapeXml(el.getAttribute("data-val"))}</strong> (${escapeXml(el.getAttribute("data-pct"))} of side)</div>
+              <div style="margin-top:2px; opacity:0.75;">Click to isolate or reset</div>
+            `;
+            tooltip.style.opacity = "1";
+            return;
+          }
           if (mode === "energycmp") {
             const m = el.getAttribute("data-m");
             const lines = (el.getAttribute("data-lines") || "").split("||").filter(Boolean);
@@ -6216,6 +7491,23 @@
           updateAll();
         });
       });
+
+      // Click any component row/bar in Heat Balance to isolate/toggle-unselect in-place
+      document.querySelectorAll(".hb-comp-row").forEach(rowEl => {
+        rowEl.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const comp = rowEl.getAttribute("data-comp");
+          state.hbFocusComp = (state.hbFocusComp === comp) ? null : comp;
+          updateAll();
+        });
+      });
+      const hbBg = document.querySelector(".hb-bg-clear");
+      if (hbBg && state.hbFocusComp) {
+        hbBg.addEventListener("click", () => {
+          state.hbFocusComp = null;
+          updateAll();
+        });
+      }
     }
 
     function safeFileToken(str) {
@@ -6421,6 +7713,7 @@
         : (state.adaptiveMode === "bars" ? `04_AdaptiveComfort_CategoryBars${state.simulations.length}` : "04_AdaptiveComfort");
       const enMetricTok = state.energyMetric !== "all" ? `_${state.energyMetric}` : "";
       const enSlug = state.energyMode === "compare" ? `06_EnergyUse${enMetricTok}_Compare${state.simulations.length}` : `06_EnergyUse${enMetricTok}`;
+      const hbSlug = state.hbMode === "compare" ? `08_HeatBalance_Compare${state.simulations.length}` : `08_HeatBalance_${state.hbPeriod}`;
       return [
         { slug: "01_ThermalTapestry", markup: renderTapestrySVG(kpis, t) },
         { slug: "02_ComfortCloud", markup: renderCloudSVG(kpis, t) },
@@ -6428,19 +7721,23 @@
         { slug: adSlug, markup: renderAdaptiveSVG(kpis, t) },
         { slug: "05_DataInspector", markup: renderInspectorSVG(kpis, t) },
         { slug: enSlug, markup: renderEnergySVG(kpis, t) },
-        { slug: "07_CO2AirQuality", markup: renderCo2SVG(kpis, t) }
+        { slug: "07_CO2AirQuality", markup: renderCo2SVG(kpis, t) },
+        { slug: hbSlug, markup: renderHeatBalanceSVG(kpis, t) }
       ];
     }
 
     function getCurrentExportBaseName() {
       const isCompareView = (state.activeTab === "adaptive" && (state.adaptiveMode === "compare" || state.adaptiveMode === "bars"))
-        || (state.activeTab === "energy" && state.energyMode === "compare");
+        || (state.activeTab === "energy" && state.energyMode === "compare")
+        || (state.activeTab === "heatbalance" && state.hbMode === "compare");
       const nameTok = isCompareView
         ? `Compare_${state.simulations.length}Sims`
         : safeFileToken(getActiveSimName());
       const tabTok = (state.activeTab === "energy" && state.energyMetric !== "all")
         ? `energy_${state.energyMetric}`
-        : (state.activeTab === "adaptive" && state.adaptiveMode === "bars" ? "adaptive_category_bars" : state.activeTab);
+        : (state.activeTab === "heatbalance"
+            ? `heatbalance_${state.hbPeriod}`
+            : (state.activeTab === "adaptive" && state.adaptiveMode === "bars" ? "adaptive_category_bars" : state.activeTab));
       return `BSim_${nameTok}_${tabTok}_${state.theme}`;
     }
 
@@ -6563,22 +7860,38 @@
     function readUploadedFile(file) {
       return new Promise((resolve) => {
         const reader = new FileReader();
-        const label = String(file.name || "").replace(/\.(txt|csv|tsv|g97)$/i, "").trim() || null;
+        const label = String(file.name || "").replace(/\.(txt|csv|tsv|g97|s97)$/i, "").trim() || null;
         reader.onload = (ev) => {
           const buf = ev.target.result;
-          if (isBSimG97Buffer(buf)) parseBSimG97Buffer(buf, label);
-          else parseBSimText(decodeBSimBuffer(buf), label);
-          resolve();
+          if (isBSimS97Buffer(buf)) {
+            parseBSimS97Buffer(buf, label);
+            resolve("s97");
+          } else if (isBSimG97Buffer(buf)) {
+            parseBSimG97Buffer(buf, label);
+            resolve("g97");
+          } else {
+            parseBSimText(decodeBSimBuffer(buf), label);
+            resolve("text");
+          }
         };
-        reader.onerror = () => resolve();
+        reader.onerror = () => resolve(null);
         reader.readAsArrayBuffer(file);
       });
     }
 
     async function readUploadedFiles(fileList) {
       const files = Array.from(fileList || []);
+      // Load hourly .g97/.txt files before .s97 so simultaneous pairs attach seamlessly
+      files.sort((a, b) => (/\.s97$/i.test(a.name) ? 1 : 0) - (/\.s97$/i.test(b.name) ? 1 : 0));
+      const kinds = [];
       for (const f of files) {
-        await readUploadedFile(f);
+        const k = await readUploadedFile(f);
+        if (k) kinds.push(k);
+      }
+      if (kinds.length > 0 && kinds.every(k => k === "s97") && state.activeTab !== "heatbalance") {
+        state.activeTab = "heatbalance";
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.getAttribute("data-tab") === "heatbalance"));
+        updateAll();
       }
     }
 
@@ -6698,6 +8011,34 @@
     });
     document.getElementById("energyAreaInput").addEventListener("input", (e) => {
       state.energyArea = Math.max(5, parseFloat(e.target.value) || 24);
+      const hbA = document.getElementById("hbAreaInput");
+      if (hbA) hbA.value = state.energyArea;
+      savePrefsToStorage();
+      updateAll();
+    });
+    document.querySelectorAll("#hbModeSwitch button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.hbMode = btn.getAttribute("data-mode");
+        updateAll();
+      });
+    });
+    document.getElementById("hbBaselineSelect").addEventListener("change", (e) => {
+      state.hbBaselineId = parseInt(e.target.value, 10);
+      saveSimulationsToStorage();
+      updateAll();
+    });
+    document.getElementById("hbPeriodSelect").addEventListener("change", (e) => {
+      state.hbPeriod = e.target.value;
+      updateAll();
+    });
+    document.getElementById("hbUnitSelect").addEventListener("change", (e) => {
+      state.hbUnit = e.target.value;
+      updateAll();
+    });
+    document.getElementById("hbAreaInput").addEventListener("input", (e) => {
+      state.energyArea = Math.max(5, parseFloat(e.target.value) || 24);
+      const enA = document.getElementById("energyAreaInput");
+      if (enA) enA.value = state.energyArea;
       savePrefsToStorage();
       updateAll();
     });
@@ -6819,6 +8160,7 @@
         state.nextSimId = Math.max(...saved.sims.map(s => s.id)) + 1;
         state.adaptiveBaselineId = saved.adaptiveBaselineId || saved.sims[0].id;
         state.energyBaselineId = saved.energyBaselineId || saved.sims[0].id;
+        state.hbBaselineId = saved.hbBaselineId || saved.sims[0].id;
         const startId = saved.sims.some(s => s.id === saved.activeSimId) ? saved.activeSimId : saved.sims[0].id;
         const startSim = saved.sims.find(s => s.id === startId) || saved.sims[0];
         const startEntry = getSimEntry(startSim);
