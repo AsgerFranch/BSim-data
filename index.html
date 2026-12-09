@@ -157,6 +157,12 @@
 
     select:focus, input:focus { border-color: var(--accent); }
 
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
     .checkbox-row {
@@ -865,10 +871,32 @@
       </div>
     </div>
 
-    <!-- 04 // BOARD THEME -->
+    <!-- 04 // FIGURE SIZE & THEME -->
     <div class="control-group" style="border-bottom:none;">
-      <span class="section-label">04 // Board Color Theme</span>
+      <span class="section-label">04 // Print Size &amp; Board Theme</span>
       <div class="field">
+        <label>A4 figure size preset</label>
+        <select id="figureSizePreset">
+          <option value="full">Full A4 Width (1200 px · 180 mm)</option>
+          <option value="half">Half A4 Page (780 px · 120 mm)</option>
+          <option value="column">A4 Half-Width / Column (580 px · 90 mm)</option>
+          <option value="custom">Custom Width</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Graph width <span id="figureWidthLabel" style="font-family:var(--font-mono); color:var(--text-muted);">1200 px (~180 mm)</span></label>
+        <input type="range" id="figureWidthSlider" min="460" max="1320" step="20" value="1200">
+      </div>
+      <div class="field">
+        <label>Print legibility (A4 – Half A4)</label>
+        <select id="figureTextScale">
+          <option value="a4">A4 Readable (Default)</option>
+          <option value="half">Half-A4 Bold (+20%)</option>
+          <option value="compact">Compact (Original)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Board color theme</label>
         <select id="themeSelect">
           <option value="nordic">Nordic Terracotta (Sand / Slate / Rust)</option>
           <option value="mono">Architectural Monochrome (Black / White / Red)</option>
@@ -1400,7 +1428,10 @@
       hbBaselineId: null,
       hbPeriod: "year",
       hbUnit: "total",
-      hbFocusComp: null
+      hbFocusComp: null,
+      figurePreset: "full",
+      figureWidth: 1200,
+      figureTextScale: "a4"
     };
 
     // Load saved bookmarks from localStorage if available
@@ -1433,7 +1464,10 @@
           barsLayout: state.barsLayout,
           barsYMax: state.barsYMax,
           barsShowPct: state.barsShowPct,
-          barsShowKey: state.barsShowKey
+          barsShowKey: state.barsShowKey,
+          figurePreset: state.figurePreset,
+          figureWidth: state.figureWidth,
+          figureTextScale: state.figureTextScale
         }));
       } catch (e) {}
     }
@@ -1452,6 +1486,9 @@
           if (p.barsYMax !== undefined && p.barsYMax !== null) state.barsYMax = String(p.barsYMax);
           if (typeof p.barsShowPct === "boolean") state.barsShowPct = p.barsShowPct;
           if (typeof p.barsShowKey === "boolean") state.barsShowKey = p.barsShowKey;
+          if (["full", "half", "column", "custom"].includes(p.figurePreset)) state.figurePreset = p.figurePreset;
+          if (isFinite(Number(p.figureWidth)) && Number(p.figureWidth) >= 460 && Number(p.figureWidth) <= 1320) state.figureWidth = Number(p.figureWidth);
+          if (["a4", "half", "compact"].includes(p.figureTextScale)) state.figureTextScale = p.figureTextScale;
         }
       } catch (e) {}
       const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
@@ -1465,6 +1502,72 @@
       setVal("barsYMaxInput", state.barsYMax);
       setChk("barsShowPct", state.barsShowPct);
       setChk("barsShowKey", state.barsShowKey);
+      setVal("figureSizePreset", state.figurePreset);
+      setVal("figureWidthSlider", state.figureWidth);
+      setVal("figureTextScale", state.figureTextScale);
+      updateFigureWidthLabel();
+    }
+
+    function updateFigureWidthLabel() {
+      const lbl = document.getElementById("figureWidthLabel");
+      if (!lbl) return;
+      const w = Math.round(state.figureWidth || 1200);
+      const mm = Math.round((w / 1200) * 180);
+      lbl.textContent = `${w} px (~${mm} mm)`;
+    }
+
+    function applyFigureLayoutToSvg(svgEl, { forExport = false } = {}) {
+      if (!svgEl) return;
+      const mode = state.figureTextScale || "a4";
+      const isNativeA4 = svgEl.getAttribute("data-a4-native") === "true";
+
+      // Enhance print readability on legacy boards (and gently on half-A4 mode) without blowing up large titles
+      if (mode !== "compact" && !svgEl.getAttribute("data-readability-applied")) {
+        const isHalf = mode === "half";
+        svgEl.querySelectorAll("text").forEach(txt => {
+          const fsRaw = txt.getAttribute("font-size");
+          if (!fsRaw) return;
+          const fs = parseFloat(fsRaw);
+          if (!isFinite(fs)) return;
+          if (!isNativeA4) {
+            if (isHalf) {
+              if (fs < 12) txt.setAttribute("font-size", Math.min(12.2, +(fs * 1.2 + 1.0)).toFixed(1));
+              else if (fs < 16) txt.setAttribute("font-size", (+(fs * 1.1)).toFixed(1));
+            } else {
+              if (fs < 10.5) txt.setAttribute("font-size", Math.min(10.8, +(fs * 1.12 + 0.7)).toFixed(1));
+            }
+          } else if (isHalf && fs < 14) {
+            txt.setAttribute("font-size", (+(fs * 1.08)).toFixed(1));
+          }
+          if (isHalf && txt.getAttribute("fill") === "#666666") {
+            txt.setAttribute("fill", "#4A4A4A");
+          }
+        });
+        svgEl.querySelectorAll("line, path, polyline, rect").forEach(el => {
+          const swRaw = el.getAttribute("stroke-width");
+          if (!swRaw) return;
+          const sw = parseFloat(swRaw);
+          if (isFinite(sw) && sw > 0 && sw < (isHalf ? 1.15 : 0.9)) {
+            el.setAttribute("stroke-width", (isHalf ? 1.15 : 0.95).toFixed(2));
+          }
+        });
+        svgEl.setAttribute("data-readability-applied", "true");
+      }
+
+      // Apply user-chosen figure width while preserving viewBox aspect ratio
+      const vb = (svgEl.getAttribute("viewBox") || "").trim().split(/\s+/).map(Number);
+      const vbW = (vb.length === 4 && vb[2] > 0) ? vb[2] : (parseFloat(svgEl.getAttribute("width")) || 1200);
+      const vbH = (vb.length === 4 && vb[3] > 0) ? vb[3] : (parseFloat(svgEl.getAttribute("height")) || 820);
+      const targetW = Math.max(460, Math.min(1320, Number(state.figureWidth) || 1200));
+      const targetH = Math.round((vbH / vbW) * targetW);
+
+      if (forExport) {
+        svgEl.setAttribute("width", String(targetW));
+        svgEl.setAttribute("height", String(targetH));
+      } else {
+        svgEl.style.maxWidth = `${targetW}px`;
+        svgEl.style.margin = "0 auto";
+      }
     }
 
     // IndexedDB primary (large quota for multi-year runs) with localStorage fallback
@@ -2921,19 +3024,24 @@
     /*************************************************************************
      * 8. CLEAN SVG HEADER BUILDER (STAMP BOX REMOVED PER IMAGE 1)
      *************************************************************************/
-    function buildBoardHeader(title, subtitle, kpis, t, headerTagOverride = null) {
+    function buildBoardHeader(title, subtitle, kpis, t, headerTagOverride = null, boardW = 1200) {
       const simName = getActiveSimName();
       const sim = getActiveSim();
       const multiZone = sim && sim.zonesData && Object.keys(sim.zonesData).length > 1;
       const tag = headerTagOverride
         ? headerTagOverride
         : `BSIM SIMULATION // ${escapeXml(simName.toUpperCase())}${multiZone && simName !== state.zoneName ? ` · ZONE: ${escapeXml(state.zoneName.toUpperCase())}` : ''}`;
+      const padX = boardW <= 800 ? 28 : 50;
+      const lineW = boardW - padX * 2;
+      const titleFs = boardW <= 800 ? 19 : 21;
+      const subFs = boardW <= 800 ? 11.5 : 12.5;
+      const tagFs = boardW <= 800 ? 10.5 : 11;
       return `
-        <g transform="translate(50, 32)">
-          <text x="0" y="0" fill="${t.accent}" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="600" letter-spacing="1.5">${tag}</text>
-          <text x="0" y="24" fill="${t.text}" font-family="'Inter', sans-serif" font-size="20" font-weight="600" letter-spacing="-0.4">${title}</text>
-          <text x="0" y="42" fill="${t.muted}" font-family="'Inter', sans-serif" font-size="11.5">${subtitle}</text>
-          <line x1="0" y1="56" x2="1100" y2="56" stroke="${t.grid}" stroke-width="1"/>
+        <g transform="translate(${padX}, 32)">
+          <text x="0" y="0" fill="${t.accent}" font-family="'JetBrains Mono', monospace" font-size="${tagFs}" font-weight="700" letter-spacing="1.2">${tag}</text>
+          <text x="0" y="25" fill="${t.text}" font-family="'Inter', sans-serif" font-size="${titleFs}" font-weight="700" letter-spacing="-0.4">${title}</text>
+          <text x="0" y="44" fill="${t.muted}" font-family="'Inter', sans-serif" font-size="${subFs}">${subtitle}</text>
+          <line x1="0" y1="57" x2="${lineW}" y2="57" stroke="${t.grid}" stroke-width="1"/>
         </g>
       `;
     }
@@ -7345,6 +7453,7 @@
         container.innerHTML = renderHeatBalanceSVG(kpis, t);
       }
 
+      applyFigureLayoutToSvg(document.getElementById("exportedSvg"), { forExport: false });
       attachTooltipListeners();
     }
 
@@ -7537,10 +7646,12 @@
     function normalizeSVGElement(svgEl, { embedWebFonts = true } = {}) {
       if (!svgEl) return null;
       const clone = svgEl.cloneNode(true);
+      applyFigureLayoutToSvg(clone, { forExport: true });
       clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
       clone.setAttribute("version", "1.1");
       clone.removeAttribute("id");
       clone.removeAttribute("class");
+      clone.removeAttribute("style");
 
       // Remove interactive-only hover hit targets (fill="transparent" renders black in Illustrator/Office)
       clone.querySelectorAll('[data-export-ignore="true"], [fill="transparent"]').forEach(el => el.remove());
@@ -7940,6 +8051,43 @@
     document.getElementById("pulseShowExtWheel").addEventListener("change", (e) => { state.pulseShowExtWheel = e.target.checked; updateAll(); });
     document.getElementById("pulseWeekdaysOnly").addEventListener("change", (e) => { state.pulseWeekdaysOnly = e.target.checked; updateAll(); });
     document.getElementById("themeSelect").addEventListener("change", (e) => { state.theme = e.target.value; updateAll(); });
+    document.getElementById("figureSizePreset").addEventListener("change", (e) => {
+      const p = e.target.value;
+      state.figurePreset = p;
+      if (p === "full") { state.figureWidth = 1200; state.figureTextScale = "a4"; }
+      else if (p === "half") { state.figureWidth = 780; state.figureTextScale = "half"; }
+      else if (p === "column") { state.figureWidth = 580; state.figureTextScale = "half"; }
+      const sl = document.getElementById("figureWidthSlider");
+      const ts = document.getElementById("figureTextScale");
+      if (sl) sl.value = state.figureWidth;
+      if (ts) ts.value = state.figureTextScale;
+      updateFigureWidthLabel();
+      savePrefsToStorage();
+      updateAll();
+    });
+    document.getElementById("figureWidthSlider").addEventListener("input", (e) => {
+      state.figureWidth = Math.max(460, Math.min(1320, parseInt(e.target.value, 10) || 1200));
+      state.figurePreset = state.figureWidth === 1200 ? "full" : (state.figureWidth === 780 ? "half" : (state.figureWidth === 580 ? "column" : "custom"));
+      const ps = document.getElementById("figureSizePreset");
+      if (ps) ps.value = state.figurePreset;
+      updateFigureWidthLabel();
+      savePrefsToStorage();
+      // Live resize immediately; re-render if Heat Balance crosses the compact A4 threshold (820 px)
+      const svgEl = document.getElementById("exportedSvg");
+      const isHb = state.activeTab === "heatbalance";
+      const curCompact = svgEl && svgEl.getAttribute("data-hb-compact") === "true";
+      const wantCompact = state.figureWidth <= 820;
+      if (isHb && curCompact !== wantCompact) {
+        updateAll();
+      } else if (svgEl) {
+        svgEl.style.maxWidth = `${state.figureWidth}px`;
+      }
+    });
+    document.getElementById("figureTextScale").addEventListener("change", (e) => {
+      state.figureTextScale = e.target.value;
+      savePrefsToStorage();
+      updateAll();
+    });
     document.getElementById("exportSvgBtn").addEventListener("click", exportCurrentSVG);
     document.getElementById("exportPngBtn").addEventListener("click", exportCurrentPNG);
     document.getElementById("exportAllSvgBtn").addEventListener("click", exportAllSVGs);
