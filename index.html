@@ -6004,28 +6004,34 @@
       // =========================================================================
       const pX = 104, pY = 142, pW = 618, pH = 242;
       const yMin = Math.max(350, Math.floor((c.cOut - 20) / 100) * 100);
-      const maxDiurnal = Math.max(c.limitPpm + 250, c.tCat2 + 150, ...c.diurnal.map(d => d.max));
-      const yMax = Math.ceil((maxDiurnal * 1.08) / 200) * 200;
+      const peakData = Math.max(...c.diurnal.map(d => d.max));
+      const rawTop = Math.max(c.limitPpm + 250, c.tCat3 + 30, peakData * 1.08);
+      const yMax = Math.ceil(rawTop / 200) * 200;
       const mapY = (v) => pY + pH - ((Math.max(yMin, Math.min(yMax, v)) - yMin) / Math.max(100, yMax - yMin)) * pH;
 
       const slotW = pW / 24;
       const mapHourX = (h) => pX + (h - 0.5) * slotW;
       const mapTickX = (h0) => pX + (h0 / 24) * pW;
 
-      // DS/EN 16798-1 horizontal category threshold lines (clean white plot background)
-      const yC1 = mapY(c.tCat1);
-      const yC2 = mapY(c.tCat2);
-      const yC3 = mapY(c.tCat3);
+      // DS/EN 16798-1 horizontal category threshold lines placed at their exact ppm values
       const yLim = mapY(c.limitPpm);
-
-      const bandsSvg = `
-        <line x1="${pX}" y1="${yC1.toFixed(1)}" x2="${pX + pW}" y2="${yC1.toFixed(1)}" stroke="${t.cat1}" stroke-width="0.9" stroke-dasharray="3,3" opacity="0.75"/>
-        <line x1="${pX}" y1="${yC2.toFixed(1)}" x2="${pX + pW}" y2="${yC2.toFixed(1)}" stroke="${t.cat2}" stroke-width="0.9" stroke-dasharray="3,3" opacity="0.8"/>
-        <line x1="${pX}" y1="${yC3.toFixed(1)}" x2="${pX + pW}" y2="${yC3.toFixed(1)}" stroke="${t.cat3}" stroke-width="0.9" stroke-dasharray="3,3" opacity="0.8"/>
-        ${(pY + pH - yC1 >= 18) ? `<text x="${pX + pW - 6}" y="${(pY + pH - 6).toFixed(1)}" text-anchor="end" fill="${t.cat1}" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="600">CAT I ≤ ${c.tCat1} ppm</text>` : ''}
-        ${(yC1 - yC2 >= 14) ? `<text x="${pX + pW - 6}" y="${(yC1 - 4).toFixed(1)}" text-anchor="end" fill="${t.cat2}" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="600">CAT II ≤ ${c.tCat2}</text>` : ''}
-        ${(yC2 - yC3 >= 14) ? `<text x="${pX + pW - 6}" y="${(yC2 - 4).toFixed(1)}" text-anchor="end" fill="${t.cat3}" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="600">CAT III ≤ ${c.tCat3}</text>` : ''}
-      `;
+      const catLines = [
+        { val: c.tCat1, text: `CAT I ≤ ${c.tCat1} ppm`, col: t.cat1, op: 0.8 },
+        { val: c.tCat2, text: `CAT II ≤ ${c.tCat2} ppm`, col: t.cat2, op: 0.85 },
+        { val: c.tCat3, text: `CAT III ≤ ${c.tCat3} ppm`, col: t.cat3, op: 0.85 }
+      ];
+      let bandsSvg = "";
+      let catLabelsSvg = "";
+      catLines.forEach(cl => {
+        if (cl.val < yMin || cl.val > yMax) return;
+        const yc = mapY(cl.val);
+        bandsSvg += `<line x1="${pX}" y1="${yc.toFixed(1)}" x2="${pX + pW}" y2="${yc.toFixed(1)}" stroke="${cl.col}" stroke-width="1" stroke-dasharray="3,3" opacity="${cl.op}"/>`;
+        // Place label below line if near plot top or just below the BR18 dashed line, otherwise cleanly above its own line
+        const nearTop = (yc - pY) < 14;
+        const justBelowLim = (yc >= yLim && (yc - yLim) < 13);
+        const ly = (nearTop || justBelowLim) ? Math.min(pY + pH - 4, yc + 11) : (yc - 4);
+        catLabelsSvg += `<text x="${pX + pW - 6}" y="${ly.toFixed(1)}" text-anchor="end" fill="${cl.col}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="700">${cl.text}</text>`;
+      });
 
       let gridA = "";
       const yStep = (yMax - yMin) > 1600 ? 400 : 200;
@@ -6313,6 +6319,7 @@
             <text x="${pX + 8}" y="${(yLim - 5).toFixed(1)}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="700">BR18 LIMIT: ${c.limitPpm} ppm</text>
             ${envPoly ? `<polygon points="${envPoly}" fill="${t.accent}" fill-opacity="0.16"/>` : ''}
             <polyline points="${meanPts.join(" ")}" fill="none" stroke="${t.accent}" stroke-width="2.4" stroke-linejoin="round"/>
+            ${catLabelsSvg}
             <rect x="${pX}" y="${pY}" width="${pW}" height="${pH}" fill="none" stroke="${t.text}" stroke-width="0.8"/>
             <text x="${pX - 46}" y="${pY + pH / 2}" text-anchor="middle" transform="rotate(-90 ${pX - 46} ${pY + pH / 2})" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">CO₂ CONCENTRATION (PPM)</text>
             <text x="${pX + pW + 6}" y="${(pY + pH - maxBarH + 4).toFixed(1)}" fill="${t.air}" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="600">${airScaleMax} h⁻¹</text>
