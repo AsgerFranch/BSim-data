@@ -1185,6 +1185,9 @@
               <option value="monthmean">Monthly Mean (kWh/mo)</option>
             </select>
             <label class="ctx-field">Area (m²)<input type="number" id="hbAreaInput" min="5" max="10000" step="1" value="24"></label>
+            <label class="ctx-field">W (px)<input type="number" id="hbWidthInput" min="480" max="1600" step="20" value="1200" style="width:66px;"></label>
+            <label class="ctx-field">H (px)<input type="number" id="hbHeightInput" min="520" max="1800" step="20" value="860" style="width:66px;"></label>
+            <button type="button" class="btn-secondary" id="hbSizeResetBtn" title="Reset Heat Balance width and height to preset defaults" style="padding:4px 8px;">Reset</button>
           </div>
           <div class="series-toggles">
             <span class="source-pill" id="hbSourceBadge">DROP .S97 FILE</span>
@@ -1429,6 +1432,8 @@
       hbPeriod: "year",
       hbUnit: "total",
       hbFocusComp: null,
+      hbWidth: 1200,
+      hbHeight: 860,
       figurePreset: "full",
       figureWidth: 1200,
       figureTextScale: "a4"
@@ -1467,7 +1472,9 @@
           barsShowKey: state.barsShowKey,
           figurePreset: state.figurePreset,
           figureWidth: state.figureWidth,
-          figureTextScale: state.figureTextScale
+          figureTextScale: state.figureTextScale,
+          hbWidth: state.hbWidth,
+          hbHeight: state.hbHeight
         }));
       } catch (e) {}
     }
@@ -1489,12 +1496,16 @@
           if (["full", "half", "column", "custom"].includes(p.figurePreset)) state.figurePreset = p.figurePreset;
           if (isFinite(Number(p.figureWidth)) && Number(p.figureWidth) >= 460 && Number(p.figureWidth) <= 1320) state.figureWidth = Number(p.figureWidth);
           if (["a4", "half", "compact"].includes(p.figureTextScale)) state.figureTextScale = p.figureTextScale;
+          if (isFinite(Number(p.hbWidth)) && Number(p.hbWidth) >= 480 && Number(p.hbWidth) <= 1600) state.hbWidth = Number(p.hbWidth);
+          if (isFinite(Number(p.hbHeight)) && Number(p.hbHeight) >= 520 && Number(p.hbHeight) <= 1800) state.hbHeight = Number(p.hbHeight);
         }
       } catch (e) {}
       const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
       const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = v; };
       setVal("energyAreaInput", state.energyArea);
       setVal("hbAreaInput", state.energyArea);
+      setVal("hbWidthInput", state.hbWidth);
+      setVal("hbHeightInput", state.hbHeight);
       setVal("co2VolInput", state.co2Volume);
       setVal("barsTitleInput", state.barsTitle);
       setVal("barsSubtitleInput", state.barsSubtitle);
@@ -1554,12 +1565,13 @@
         svgEl.setAttribute("data-readability-applied", "true");
       }
 
-      // Apply user-chosen figure width while preserving viewBox aspect ratio
+      // Apply user-chosen figure width while preserving viewBox aspect ratio (or exact custom W x H for Heat Balance)
       const vb = (svgEl.getAttribute("viewBox") || "").trim().split(/\s+/).map(Number);
       const vbW = (vb.length === 4 && vb[2] > 0) ? vb[2] : (parseFloat(svgEl.getAttribute("width")) || 1200);
       const vbH = (vb.length === 4 && vb[3] > 0) ? vb[3] : (parseFloat(svgEl.getAttribute("height")) || 820);
-      const targetW = Math.max(460, Math.min(1320, Number(state.figureWidth) || 1200));
-      const targetH = Math.round((vbH / vbW) * targetW);
+      const isHbCustom = svgEl.getAttribute("data-hb-custom-size") === "true";
+      const targetW = isHbCustom ? Math.round(vbW) : Math.max(460, Math.min(1320, Number(state.figureWidth) || 1200));
+      const targetH = isHbCustom ? Math.round(vbH) : Math.round((vbH / vbW) * targetW);
 
       if (forExport) {
         svgEl.setAttribute("width", String(targetW));
@@ -6483,12 +6495,17 @@
     }
 
     function fmtHbSigned(val, dec = 0) {
-      const sign = val > 0.005 ? "+" : (val < -0.005 ? "−" : "");
-      return `${sign}${formatDK(Math.abs(val), dec)}`;
+      const eps = dec === 0 ? 0.499 : Math.pow(10, -dec) * 0.499;
+      if (Math.abs(val) <= eps) return formatDK(0, dec);
+      return `${val > 0 ? "+" : "−"}${formatDK(Math.abs(val), dec)}`;
     }
 
     function renderHeatBalanceCompareSVG(kpis, t) {
-      const W = 1200, H = 820;
+      const W = Math.max(480, Math.min(1600, Math.round(Number(state.hbWidth) || Number(state.figureWidth) || 1200)));
+      const isCompact = W <= 820;
+      const H = Math.max(isCompact ? 760 : 560, Math.min(1800, Math.round(Number(state.hbHeight) || (isCompact ? 1050 : 860))));
+      const padX = isCompact ? 24 : Math.max(32, Math.min(50, Math.round(W * 0.04)));
+      const contentW = W - padX * 2;
       const pInfo = getHbPeriodInfo(state.hbPeriod);
       const hbSims = state.simulations
         .map((sim, idx) => ({ sim, idx, color: getSimColor(idx, t), sum: computeHeatBalanceSummaryForEntry(getSimEntry(sim)) }))
@@ -6505,28 +6522,56 @@
 
       // Aggregate grouped design terms for Panel A so comparison stays readable across 2-6 variants
       const cmpGroups = [
-        { key: "heating",      label: "Heating",      getVal: (tot) => tot.heating },
-        { key: "sunRad",       label: "Solar",        getVal: (tot) => tot.sunRad },
-        { key: "internal",     label: "Internal",     getVal: (tot) => tot.people + tot.equipment + tot.lighting },
-        { key: "transmission", label: "Transmission", getVal: (tot) => tot.transmission },
-        { key: "infiltration", label: "Infiltration", getVal: (tot) => tot.infiltration },
-        { key: "venting",      label: "Venting",      getVal: (tot) => tot.venting },
-        { key: "ventilation",  label: "Ventilation",  getVal: (tot) => tot.ventilation }
+        { key: "heating",      label: "Heating",      short: "Heat",   getVal: (tot) => tot.heating },
+        { key: "sunRad",       label: "Solar",        short: "Solar",  getVal: (tot) => tot.sunRad },
+        { key: "internal",     label: "Internal",     short: "Int.",   getVal: (tot) => tot.people + tot.equipment + tot.lighting },
+        { key: "transmission", label: "Transmission", short: "Trans",  getVal: (tot) => tot.transmission },
+        { key: "infiltration", label: "Infiltration", short: "Infilt", getVal: (tot) => tot.infiltration },
+        { key: "venting",      label: "Venting",      short: "Vent.",  getVal: (tot) => tot.venting },
+        { key: "ventilation",  label: "Ventilation",  short: "Ventil", getVal: (tot) => tot.ventilation }
       ];
       if (hbSims.some(s => Math.abs(s.sum.totals.cooling) > 0.5)) {
-        cmpGroups.push({ key: "cooling", label: "Cooling", getVal: (tot) => tot.cooling });
+        cmpGroups.push({ key: "cooling", label: "Cooling", short: "Cool", getVal: (tot) => tot.cooling });
       }
       if (hbSims.some(s => Math.abs(s.sum.totals.mixing) > 0.5)) {
-        cmpGroups.push({ key: "mixing", label: "Mixing", getVal: (tot) => tot.mixing });
+        cmpGroups.push({ key: "mixing", label: "Mixing", short: "Mix", getVal: (tot) => tot.mixing });
       }
 
       const focusKey = cmpGroups.some(g => g.key === state.hbFocusComp) ? state.hbFocusComp : "heating";
       const focusGroup = cmpGroups.find(g => g.key === focusKey) || cmpGroups[0];
 
-      // =========================================================================
-      // PANEL A: GROUPED DIVERGING COMPONENT COMPARISON (TOP FULL WIDTH)
-      // =========================================================================
-      const pX = 104, pY = 140, pW = 1046, pH = 236;
+      // Parametric vertical layout driven by H
+      const kpiTopY = H - (isCompact ? 136 : 112);
+      const pX = padX + 58;
+      const pY = isCompact ? 156 : 144;
+      const pW = (W - padX) - pX;
+      let pH, bX, bY, bW, bH, cX, cY, cW, cH;
+      if (isCompact) {
+        const availH = Math.max(420, kpiTopY - pY - 54 - 52 - 24);
+        pH = Math.round(availH * 0.33);
+        bX = padX + 58;
+        bY = pY + pH + 54;
+        bW = (W - padX) - bX;
+        bH = Math.round(availH * 0.28);
+        cX = padX;
+        cY = bY + bH + 52;
+        cW = contentW;
+        cH = Math.max(150, kpiTopY - cY - 24);
+      } else {
+        const availH = Math.max(260, kpiTopY - pY - 68 - 30);
+        pH = Math.round(availH * 0.50);
+        const row2Y = pY + pH + 68;
+        const row2H = Math.max(150, kpiTopY - row2Y - 30);
+        const leftW = Math.round(contentW * 0.49);
+        bX = padX + 54;
+        bY = row2Y;
+        bW = leftW - 54;
+        bH = Math.max(120, row2H - 18);
+        cX = padX + leftW + 22;
+        cY = row2Y;
+        cW = (W - padX) - cX;
+        cH = row2H;
+      }
       let maxPos = 0, maxNeg = 0;
       cmpGroups.forEach(g => {
         hbSims.forEach(s => {
@@ -6549,15 +6594,15 @@
         if (y < pY - 1 || y > pY + pH + 1) continue;
         const isZero = Math.abs(v) < stepA * 0.05;
         gridA += `
-          <line x1="${pX}" y1="${y.toFixed(1)}" x2="${pX + pW}" y2="${y.toFixed(1)}" stroke="${isZero ? t.text : t.grid}" stroke-width="${isZero ? 1.1 : 0.6}" stroke-dasharray="${isZero ? 'none' : '3,3'}"/>
-          <text x="${pX - 8}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="${isZero ? t.text : t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="${isZero ? '700' : '400'}">${isZero ? '0' : fmtHbSigned(v, dec === 1 && stepA < 2 ? 1 : 0)}</text>
+          <line x1="${pX}" y1="${y.toFixed(1)}" x2="${pX + pW}" y2="${y.toFixed(1)}" stroke="${isZero ? t.text : t.grid}" stroke-width="${isZero ? 1.4 : 0.8}" stroke-dasharray="${isZero ? 'none' : '3,3'}"/>
+          <text x="${pX - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="${isZero ? t.text : t.muted}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="${isZero ? '700' : '500'}">${isZero ? '0' : fmtHbSigned(v, dec === 1 && stepA < 2 ? 1 : 0)}</text>
         `;
       }
 
       const grpW = pW / cmpGroups.length;
-      const innerPad = 14;
-      const barGap = 3;
-      const barW = Math.min(26, Math.max(7, (grpW - innerPad * 2 - barGap * (hbSims.length - 1)) / Math.max(1, hbSims.length)));
+      const innerPad = isCompact ? 8 : 14;
+      const barGap = isCompact ? 2 : 3;
+      const barW = Math.min(26, Math.max(5.5, (grpW - innerPad * 2 - barGap * (hbSims.length - 1)) / Math.max(1, hbSims.length)));
       let barsA = "";
       let hitsA = "";
 
@@ -6569,7 +6614,7 @@
         const isSel = g.key === focusKey;
 
         if (isSel) {
-          barsA += `<rect x="${(gx + 3).toFixed(1)}" y="${pY + 1}" width="${(grpW - 6).toFixed(1)}" height="${pH - 2}" fill="${t.accent}" fill-opacity="0.05" stroke="${t.accent}" stroke-opacity="0.35" stroke-width="0.8" stroke-dasharray="3,2"/>`;
+          barsA += `<rect x="${(gx + 3).toFixed(1)}" y="${pY + 1}" width="${(grpW - 6).toFixed(1)}" height="${pH - 2}" fill="${t.accent}" fill-opacity="0.06" stroke="${t.accent}" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3,2"/>`;
         }
 
         const tipLines = [];
@@ -6579,38 +6624,51 @@
           const bx = startX + si * (barW + barGap);
           const yV = mapYA(val);
           const topY = Math.min(yZeroA, yV);
-          const bh = Math.max(Math.abs(val) > 0.01 ? 1.5 : 0, Math.abs(yV - yZeroA));
+          const bh = Math.max(Math.abs(val) > 0.01 ? 1.8 : 0, Math.abs(yV - yZeroA));
           const isRef = s.sim.id === refItem.sim.id;
           barsA += `<rect x="${bx.toFixed(1)}" y="${topY.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" fill="${s.color}" fill-opacity="${isRef ? '1' : '0.88'}" rx="1.2"/>`;
-          if (hbSims.length <= 3 && Math.abs(val) > 0.05) {
-            const lblY = val >= 0 ? Math.max(pY + 10, topY - 4) : Math.min(pY + pH - 4, topY + bh + 9);
-            barsA += `<text x="${(bx + barW / 2).toFixed(1)}" y="${lblY.toFixed(1)}" text-anchor="middle" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="600">${formatDK(val, dec)}</text>`;
+          if (hbSims.length <= 3 && !isCompact && Math.abs(val) > 0.05) {
+            const lblY = val >= 0 ? Math.max(pY + 12, topY - 5) : Math.min(pY + pH - 4, topY + bh + 11);
+            barsA += `<text x="${(bx + barW / 2).toFixed(1)}" y="${lblY.toFixed(1)}" text-anchor="middle" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="600">${formatDK(val, dec)}</text>`;
           }
           const deltaStr = isRef ? "baseline" : `${fmtHbSigned(val - refVal, dec)} ${unitLbl}`;
           tipLines.push(`${s.sim.name}: ${fmtHbSigned(val, dec)} ${unitLbl} (${deltaStr})`);
         });
 
-        barsA += `<text x="${gcx.toFixed(1)}" y="${pY + pH + 15}" text-anchor="middle" fill="${isSel ? t.accent : t.text}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="${isSel ? '700' : '600'}">${g.label.toUpperCase()}${isSel ? ' ●' : ''}</text>`;
-        hitsA += `<rect class="hm-cell hb-comp-row" data-export-ignore="true" data-mode="hbcmp" data-comp="${g.key}" data-title="${g.label} (${pInfo.short})" data-lines="${escapeXml(tipLines.join('||'))}" x="${gx.toFixed(1)}" y="${pY}" width="${grpW.toFixed(1)}" height="${pH + 20}" fill="transparent" style="cursor:pointer;"/>`;
+        const grpLbl = isCompact ? g.short.toUpperCase() : g.label.toUpperCase();
+        barsA += `<text x="${gcx.toFixed(1)}" y="${pY + pH + 17}" text-anchor="middle" fill="${isSel ? t.accent : t.text}" font-family="'JetBrains Mono', monospace" font-size="${isCompact ? 10 : 10.5}" font-weight="${isSel ? '700' : '600'}">${grpLbl}${isSel ? ' ●' : ''}</text>`;
+        hitsA += `<rect class="hm-cell hb-comp-row" data-export-ignore="true" data-mode="hbcmp" data-comp="${g.key}" data-title="${g.label} (${pInfo.short})" data-lines="${escapeXml(tipLines.join('||'))}" x="${gx.toFixed(1)}" y="${pY}" width="${grpW.toFixed(1)}" height="${pH + 22}" fill="transparent" style="cursor:pointer;"/>`;
       });
 
-      // Variant legend top right of Panel A
+      // Variant legend (2 rows in compact mode if 4+ variants, single top-right row in full mode)
       let legA = "";
-      let lx = 1150;
-      const maxLegChars = hbSims.length > 4 ? 15 : 20;
-      for (let i = hbSims.length - 1; i >= 0; i--) {
-        const s = hbSims[i];
-        const shortN = s.sim.name.length > maxLegChars ? s.sim.name.slice(0, maxLegChars - 1) + "…" : s.sim.name;
-        const lbl = shortN + (s.sim.id === refItem.sim.id ? " ★" : "");
-        const estW = lbl.length * 5.1 + 20;
-        lx -= estW;
-        legA += `<rect x="${lx.toFixed(1)}" y="110" width="9" height="8" rx="1.5" fill="${s.color}"/><text x="${(lx + 13).toFixed(1)}" y="117" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="${s.sim.id === refItem.sim.id ? '700' : '500'}">${escapeXml(lbl)}</text>`;
+      if (isCompact) {
+        const colsLeg = Math.min(3, hbSims.length);
+        const cellW = (W - padX * 2) / colsLeg;
+        hbSims.slice(0, 6).forEach((s, i) => {
+          const colI = i % colsLeg;
+          const rowI = Math.floor(i / colsLeg);
+          const lx = padX + colI * cellW;
+          const ly = 128 + rowI * 15;
+          const nm = s.sim.name.length > 20 ? s.sim.name.slice(0, 19) + "…" : s.sim.name;
+          legA += `<rect x="${lx.toFixed(1)}" y="${ly - 7}" width="10" height="8" rx="1.5" fill="${s.color}"/><text x="${(lx + 14).toFixed(1)}" y="${ly + 1}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="${s.sim.id === refItem.sim.id ? '700' : '500'}">${escapeXml(nm)}${s.sim.id === refItem.sim.id ? ' ★' : ''}</text>`;
+        });
+      } else {
+        let lx = W - padX;
+        const maxLegChars = hbSims.length > 4 ? 14 : 18;
+        for (let i = hbSims.length - 1; i >= 0; i--) {
+          const s = hbSims[i];
+          const shortN = s.sim.name.length > maxLegChars ? s.sim.name.slice(0, maxLegChars - 1) + "…" : s.sim.name;
+          const lbl = shortN + (s.sim.id === refItem.sim.id ? " ★" : "");
+          const estW = lbl.length * 6.0 + 22;
+          lx -= estW;
+          legA += `<rect x="${lx.toFixed(1)}" y="114" width="10" height="9" rx="1.5" fill="${s.color}"/><text x="${(lx + 14).toFixed(1)}" y="122" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="${s.sim.id === refItem.sim.id ? '700' : '500'}">${escapeXml(lbl)}</text>`;
+        }
       }
 
       // =========================================================================
-      // PANEL B: MONTHLY PROFILE FOR SELECTED COMPONENT ACROSS VARIANTS (BOTTOM LEFT)
+      // PANEL B: MONTHLY PROFILE FOR SELECTED COMPONENT ACROSS VARIANTS
       // =========================================================================
-      const bX = 96, bY = 446, bW = 492, bH = 208;
       let mMin = 0, mMax = 0;
       hbSims.forEach(s => {
         s.sum.hb.monthly.forEach(m => {
@@ -6633,8 +6691,8 @@
         if (y < bY - 1 || y > bY + bH + 1) continue;
         const isZero = Math.abs(v) < stepB * 0.05;
         gridB += `
-          <line x1="${bX}" y1="${y.toFixed(1)}" x2="${bX + bW}" y2="${y.toFixed(1)}" stroke="${isZero ? t.text : t.grid}" stroke-width="${isZero ? 1 : 0.6}" stroke-dasharray="${isZero ? 'none' : '3,3'}"/>
-          <text x="${bX - 7}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">${isZero ? '0' : formatDK(v, dec === 1 && stepB < 2 ? 1 : 0)}</text>
+          <line x1="${bX}" y1="${y.toFixed(1)}" x2="${bX + bW}" y2="${y.toFixed(1)}" stroke="${isZero ? t.text : t.grid}" stroke-width="${isZero ? 1.2 : 0.8}" stroke-dasharray="${isZero ? 'none' : '3,3'}"/>
+          <text x="${bX - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="10">${isZero ? '0' : formatDK(v, dec === 1 && stepB < 2 ? 1 : 0)}</text>
         `;
       }
 
@@ -6647,17 +6705,17 @@
           return `${cx.toFixed(1)},${cy.toFixed(1)}`;
         });
         const isRef = s.sim.id === refItem.sim.id;
-        linesB += `<polyline points="${pts.join(" ")}" fill="none" stroke="${s.color}" stroke-width="${isRef ? 2.2 : 1.7}" stroke-dasharray="${isRef ? 'none' : 'none'}"/>`;
+        linesB += `<polyline points="${pts.join(" ")}" fill="none" stroke="${s.color}" stroke-width="${isRef ? 2.6 : 2.0}"/>`;
         pts.forEach(pt => {
           const [px, py] = pt.split(",");
-          linesB += `<circle cx="${px}" cy="${py}" r="2.4" fill="${t.bg}" stroke="${s.color}" stroke-width="1.4"/>`;
+          linesB += `<circle cx="${px}" cy="${py}" r="3" fill="${t.bg}" stroke="${s.color}" stroke-width="1.6"/>`;
         });
       });
 
       let hitsB = "";
       for (let mi = 0; mi < 12; mi++) {
         const cx = bX + (mi + 0.5) * mSlot;
-        linesB += `<text x="${cx.toFixed(1)}" y="${bY + bH + 14}" text-anchor="middle" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="600">${MONTH_NAMES[mi]}</text>`;
+        linesB += `<text x="${cx.toFixed(1)}" y="${bY + bH + 17}" text-anchor="middle" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="600">${MONTH_NAMES[mi]}</text>`;
         const tipLines = hbSims.map(s => {
           const v = focusGroup.getVal(s.sum.hb.monthly[mi]) / s.sum.monthDivisor;
           return `${s.sim.name}: ${fmtHbSigned(v, dec)} ${monthUnitLbl}`;
@@ -6666,38 +6724,39 @@
       }
 
       // =========================================================================
-      // PANEL C: ITERATION DELTA MATRIX VS. BASELINE (BOTTOM RIGHT)
+      // PANEL C: ITERATION DELTA MATRIX VS. BASELINE
       // =========================================================================
-      const cX = 616, cY = 446, cW = 534, cH = 222;
       const refHeat = refItem.sum.totals.heating / refItem.sum.divisor;
-      const refEnv = (refItem.sum.totals.transmission + refItem.sum.totals.infiltration) / refItem.sum.divisor;
-      const refAir = (refItem.sum.totals.ventilation + refItem.sum.totals.venting) / refItem.sum.divisor;
-      const refSun = refItem.sum.totals.sunRad / refItem.sum.divisor;
-      const refTurn = refItem.sum.totalGains / refItem.sum.divisor;
 
       const shownSims = hbSims.slice(0, 6);
+      const colTurn = cW - 14;
+      const colAir = Math.round(cW - Math.max(66, cW * 0.14));
+      const colEnv = Math.round(colAir - Math.max(66, cW * 0.145));
+      const colDHeat = Math.round(colEnv - Math.max(64, cW * 0.14));
+      const colHeat = Math.round(colDHeat - Math.max(52, cW * 0.115));
+      const rowStepC = Math.min(30, Math.max(18, Math.floor((cH - 46) / Math.max(1, shownSims.length))));
       let rowsC = "";
       shownSims.forEach((s, ri) => {
-        const ry = 54 + ri * 28;
+        const ry = 54 + ri * rowStepC;
         const isRef = s.sim.id === refItem.sim.id;
         const heat = s.sum.totals.heating / s.sum.divisor;
         const env = (s.sum.totals.transmission + s.sum.totals.infiltration) / s.sum.divisor;
         const air = (s.sum.totals.ventilation + s.sum.totals.venting) / s.sum.divisor;
-        const sun = s.sum.totals.sunRad / s.sum.divisor;
         const turn = s.sum.totalGains / s.sum.divisor;
         const dHeat = heat - refHeat;
         const dHeatCol = Math.abs(dHeat) < 0.05 ? t.muted : (dHeat < 0 ? t.ok : t.cat3);
-        const nm = s.sim.name.length > 18 ? s.sim.name.slice(0, 17) + "…" : s.sim.name;
+        const maxNameLen = Math.max(10, Math.floor((colHeat - 60) / 6.8));
+        const nm = s.sim.name.length > maxNameLen ? s.sim.name.slice(0, maxNameLen - 1) + "…" : s.sim.name;
 
         rowsC += `
-          ${ri > 0 ? `<line x1="14" y1="${ry - 16}" x2="${cW - 14}" y2="${ry - 16}" stroke="${t.grid}" stroke-width="0.6"/>` : ''}
-          <circle cx="22" cy="${ry - 3}" r="3.5" fill="${s.color}"/>
-          <text x="31" y="${ry}" fill="${t.text}" font-family="'Inter', sans-serif" font-size="10" font-weight="${isRef ? '700' : '500'}">${escapeXml(nm)}${isRef ? ' ★' : ''}</text>
-          <text x="234" y="${ry}" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="600">${formatDK(heat, dec)}</text>
-          <text x="296" y="${ry}" text-anchor="end" fill="${isRef ? t.muted : dHeatCol}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">${isRef ? 'base' : fmtHbSigned(dHeat, dec)}</text>
-          <text x="372" y="${ry}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9">${formatDK(env, dec)}</text>
-          <text x="448" y="${ry}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9">${formatDK(air, dec)}</text>
-          <text x="518" y="${ry}" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="9">${formatDK(turn, dec)}</text>
+          ${ri > 0 ? `<line x1="14" y1="${ry - Math.round(rowStepC * 0.6)}" x2="${cW - 14}" y2="${ry - Math.round(rowStepC * 0.6)}" stroke="${t.grid}" stroke-width="0.7"/>` : ''}
+          <circle cx="22" cy="${ry - 4}" r="4" fill="${s.color}"/>
+          <text x="33" y="${ry}" fill="${t.text}" font-family="'Inter', sans-serif" font-size="11" font-weight="${isRef ? '700' : '500'}">${escapeXml(nm)}${isRef ? ' ★' : ''}</text>
+          <text x="${colHeat}" y="${ry}" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">${formatDK(heat, dec)}</text>
+          <text x="${colDHeat}" y="${ry}" text-anchor="end" fill="${isRef ? t.muted : dHeatCol}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="700">${isRef ? 'base' : fmtHbSigned(dHeat, dec)}</text>
+          <text x="${colEnv}" y="${ry}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="10.5">${formatDK(env, dec)}</text>
+          <text x="${colAir}" y="${ry}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="10.5">${formatDK(air, dec)}</text>
+          <text x="${colTurn}" y="${ry}" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">${formatDK(turn, dec)}</text>
         `;
       });
 
@@ -6715,64 +6774,67 @@
         { label: "HIGHEST SOLAR GAIN", value: `+${formatDK(bestSun.sum.totals.sunRad / bestSun.sum.divisor, dec)} ${unitLbl}`, sub: escapeXml(bestSun.sim.name), col: t.sun }
       ];
       let reportKpiSvg = "";
+      const kpiColW = isCompact ? Math.round(contentW / 2) : Math.round(contentW / 4);
       kpiItems.forEach((item, idx) => {
-        const kx = 50 + idx * 282;
+        const kx = isCompact ? (padX + (idx % 2) * kpiColW) : (padX + idx * kpiColW);
+        const ky = isCompact ? (kpiTopY + Math.floor(idx / 2) * 64) : kpiTopY;
+        const showVDiv = isCompact ? (idx % 2 === 1) : (idx > 0);
         reportKpiSvg += `
-          <g transform="translate(${kx}, 714)">
-            ${idx > 0 ? `<line x1="-18" y1="2" x2="-18" y2="54" stroke="${t.grid}" stroke-width="1"/>` : ''}
-            <text x="0" y="10" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600" letter-spacing="0.6">${item.label}</text>
-            <text x="0" y="35" fill="${item.col}" font-family="'Inter', sans-serif" font-size="19" font-weight="700" letter-spacing="-0.4">${item.value}</text>
-            <text x="0" y="52" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5">${item.sub}</text>
+          <g transform="translate(${kx}, ${ky})">
+            ${showVDiv ? `<line x1="-14" y1="2" x2="-14" y2="54" stroke="${t.grid}" stroke-width="1"/>` : ''}
+            <text x="0" y="11" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="700" letter-spacing="0.4">${item.label}</text>
+            <text x="0" y="37" fill="${item.col}" font-family="'Inter', sans-serif" font-size="${W < 600 ? 18 : 21}" font-weight="700" letter-spacing="-0.4">${item.value}</text>
+            <text x="0" y="54" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="10">${item.sub}</text>
           </g>
         `;
       });
 
       return `
-        <svg id="exportedSvg" class="main-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+        <svg id="exportedSvg" class="main-svg" data-a4-native="true" data-hb-custom-size="true" data-hb-compact="${isCompact}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
           <rect width="${W}" height="${H}" fill="${t.bg}"/>
           ${buildBoardHeader(
-            `08 // HEAT BALANCE — DESIGN ITERATION COMPARISON (${hbSims.length} VARIANTS)`,
-            `Comparing ${pInfo.label} heat flows (${unitLbl}) against reference "${escapeXml(refItem.sim.name)}" · Click any group in Panel A to inspect its monthly curve`,
-            kpis, t, `BSIM HEAT BALANCE COMPARISON // ${hbSims.length} LOADED VARIANTS`
+            `08 // HEAT BALANCE — ${hbSims.length} VARIANTS COMPARISON`,
+            `Comparing ${pInfo.label} (${unitLbl}) vs. "${escapeXml(refItem.sim.name)}" · Click any group to inspect monthly curve`,
+            kpis, t, `BSIM HEAT BALANCE COMPARISON // ${hbSims.length} LOADED VARIANTS`, W
           )}
 
           <!-- PANEL A -->
           <g>
-            <text x="50" y="117" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">A // COMPONENT HEAT BALANCE BY VARIANT (${unitLbl.toUpperCase()} · CLICK GROUP TO INSPECT)</text>
+            <text x="${padX}" y="114" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="11.5" font-weight="700">A // COMPONENT HEAT BALANCE (${unitLbl.toUpperCase()} · CLICK GROUP)</text>
             ${legA}
             <rect x="${pX}" y="${pY}" width="${pW}" height="${pH}" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
             ${gridA}
             ${barsA}
-            <rect x="${pX}" y="${pY}" width="${pW}" height="${pH}" fill="none" stroke="${t.text}" stroke-width="0.8"/>
-            <text x="${pX - 46}" y="${pY + pH / 2}" text-anchor="middle" transform="rotate(-90 ${pX - 46} ${pY + pH / 2})" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">${unitLbl.toUpperCase()}</text>
+            <rect x="${pX}" y="${pY}" width="${pW}" height="${pH}" fill="none" stroke="${t.text}" stroke-width="1"/>
+            <text x="${pX - 50}" y="${pY + pH / 2}" text-anchor="middle" transform="rotate(-90 ${pX - 50} ${pY + pH / 2})" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="600">${unitLbl.toUpperCase()}</text>
             ${hitsA}
           </g>
 
           <!-- PANEL B -->
           <g>
-            <text x="50" y="428" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">B // MONTHLY ${focusGroup.label.toUpperCase()} PROFILE (${monthUnitLbl.toUpperCase()}/MO)</text>
+            <text x="${padX}" y="${bY - 14}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="11.5" font-weight="700">B // MONTHLY ${focusGroup.label.toUpperCase()} PROFILE (${monthUnitLbl.toUpperCase()}/MO)</text>
             <rect x="${bX}" y="${bY}" width="${bW}" height="${bH}" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
             ${gridB}
             ${linesB}
-            <rect x="${bX}" y="${bY}" width="${bW}" height="${bH}" fill="none" stroke="${t.text}" stroke-width="0.8"/>
+            <rect x="${bX}" y="${bY}" width="${bW}" height="${bH}" fill="none" stroke="${t.text}" stroke-width="1"/>
             ${hitsB}
           </g>
 
           <!-- PANEL C -->
           <g transform="translate(${cX}, ${cY})">
-            <text x="0" y="-18" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">C // VARIANT DELTA MATRIX (${unitLbl.toUpperCase()} · ★ BASELINE)</text>
+            <text x="0" y="-14" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="11.5" font-weight="700">C // VARIANT DELTA MATRIX (${unitLbl.toUpperCase()} · ★ BASELINE)</text>
             <rect x="0" y="0" width="${cW}" height="${cH}" rx="4" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
-            <text x="20" y="24" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="700">VARIANT</text>
-            <text x="234" y="24" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="700">HEAT</text>
-            <text x="296" y="24" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="700">Δ HEAT</text>
-            <text x="372" y="24" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="700">ENVELOPE</text>
-            <text x="448" y="24" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="700">AIRFLOW</text>
-            <text x="518" y="24" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="700">TURNOVER</text>
-            <line x1="14" y1="32" x2="${cW - 14}" y2="32" stroke="${t.grid}" stroke-width="1"/>
+            <text x="20" y="25" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="700">VARIANT</text>
+            <text x="${colHeat}" y="25" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="700">HEAT</text>
+            <text x="${colDHeat}" y="25" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="700">Δ HEAT</text>
+            <text x="${colEnv}" y="25" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="700">ENVELOPE</text>
+            <text x="${colAir}" y="25" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="700">AIRFLOW</text>
+            <text x="${colTurn}" y="25" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="700">TURNOVER</text>
+            <line x1="14" y1="35" x2="${cW - 14}" y2="35" stroke="${t.grid}" stroke-width="1"/>
             ${rowsC}
           </g>
 
-          <line x1="50" y1="698" x2="1150" y2="698" stroke="${t.grid}" stroke-width="1"/>
+          <line x1="${padX}" y1="${kpiTopY - 14}" x2="${W - padX}" y2="${kpiTopY - 14}" stroke="${t.grid}" stroke-width="1"/>
           ${reportKpiSvg}
         </svg>
       `;
@@ -6781,7 +6843,7 @@
     function renderHeatBalanceEmptySVG(kpis, t) {
       const W = 1200, H = 520;
       return `
-        <svg id="exportedSvg" class="main-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+        <svg id="exportedSvg" class="main-svg" data-a4-native="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
           <rect width="${W}" height="${H}" fill="${t.bg}"/>
           ${buildBoardHeader(
             "08 // ZONE HEAT BALANCE",
@@ -6790,9 +6852,9 @@
           )}
           <g transform="translate(50, 126)">
             <rect x="0" y="0" width="1100" height="330" rx="6" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1.2" stroke-dasharray="6,4"/>
-            <text x="550" y="138" text-anchor="middle" fill="${t.text}" font-family="'Inter', sans-serif" font-size="16" font-weight="600">No Heat Balance Data in Active Simulation</text>
-            <text x="550" y="166" text-anchor="middle" fill="${t.muted}" font-family="'Inter', sans-serif" font-size="12">Drop one or more BSim .s97 files into the sidebar dropzone to inspect the 11-component thermal balance.</text>
-            <text x="550" y="192" text-anchor="middle" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="10">Tip: Dropping a matching .s97 file pairs it automatically with your loaded .g97 simulation.</text>
+            <text x="550" y="138" text-anchor="middle" fill="${t.text}" font-family="'Inter', sans-serif" font-size="18" font-weight="600">No Heat Balance Data in Active Simulation</text>
+            <text x="550" y="168" text-anchor="middle" fill="${t.muted}" font-family="'Inter', sans-serif" font-size="13.5">Drop one or more BSim .s97 files into the sidebar dropzone to inspect the 11-component thermal balance.</text>
+            <text x="550" y="198" text-anchor="middle" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="11.5">Tip: Dropping a matching .s97 file pairs it automatically with your loaded .g97 simulation.</text>
           </g>
         </svg>
       `;
@@ -6807,22 +6869,49 @@
       const s = computeHeatBalanceSummaryForEntry(entry);
       if (!s) return renderHeatBalanceEmptySVG(kpis, t);
 
-      const W = 1200, H = 820;
+      const W = Math.max(480, Math.min(1600, Math.round(Number(state.hbWidth) || Number(state.figureWidth) || 1200)));
+      const isCompact = W <= 820;
+      const H = Math.max(isCompact ? 780 : 560, Math.min(1800, Math.round(Number(state.hbHeight) || (isCompact ? 1176 : 860))));
+      const padX = isCompact ? 24 : Math.max(32, Math.min(50, Math.round(W * 0.04)));
+      const contentW = W - padX * 2;
       const cols = getHeatBalanceColors(t);
       const focusKey = HB_COMP_DEFS.some(c => c.key === state.hbFocusComp) ? state.hbFocusComp : null;
       const focusDef = focusKey ? HB_COMP_DEFS.find(c => c.key === focusKey) : null;
       const isFocused = Boolean(focusDef);
 
       const srcTxt = s.hb.source === "s97"
-        ? `Parsed from BSim .s97 (${s.hb.nDays} days · closure Δ ${formatDK(Math.abs(s.netError / s.divisor), 1)} ${s.unitLbl})`
+        ? `BSim .s97 (${s.hb.nDays}d · Δ ${formatDK(Math.abs(s.netError / s.divisor), 1)} ${s.unitLbl})`
         : (s.hb.source === "g97"
-            ? `Parsed from BSim .g97 heat-balance columns (${s.hb.nDays} days)`
-            : "Demo balance profile — drop a real .s97 file from BSim to replace");
+            ? `BSim .g97 (${s.hb.nDays}d)`
+            : "Demo balance — drop a .s97 file");
+
+      // Parametric geometry driven by W and H
+      const kpiTopY = H - (isCompact ? 124 : 112);
+      const pX = padX + 58;
+      const pY = isCompact ? 134 : 142;
+      let pW, pH, bX, bY, bW, bH, cX, cY, cW, cH, dX, dY, dW, dH;
+      if (isCompact) {
+        const availH = Math.max(460, kpiTopY - pY - 48 - 36 - 36 - 24);
+        pW = (W - padX) - pX;
+        pH = Math.round(availH * 0.25);
+        bX = padX; bY = pY + pH + 48; bW = contentW; bH = Math.round(availH * 0.29);
+        cX = padX; cY = bY + bH + 36; cW = contentW; cH = Math.round(availH * 0.23);
+        dX = padX; dY = cY + cH + 36; dW = contentW; dH = Math.max(150, kpiTopY - dY - 24);
+      } else {
+        const availH = Math.max(260, kpiTopY - pY - 64 - 30);
+        const topLeftW = Math.round(contentW * 0.57);
+        pW = topLeftW - 58;
+        pH = Math.round(availH * 0.50);
+        bX = padX + topLeftW + 24; bY = pY; bW = (W - padX) - bX; bH = pH;
+        const row2Y = pY + pH + 64;
+        const row2H = Math.max(155, kpiTopY - row2Y - 30);
+        cX = padX; cY = row2Y; cW = Math.round((contentW - 20) * 0.495); cH = row2H;
+        dX = cX + cW + 20; dY = row2Y; dW = (W - padX) - dX; dH = row2H;
+      }
 
       // =========================================================================
-      // PANEL A: MONTHLY DIVERGING STACKED HEAT BALANCE (TOP LEFT)
+      // PANEL A: MONTHLY DIVERGING STACKED HEAT BALANCE
       // =========================================================================
-      const pX = 104, pY = 140, pW = 584, pH = 236;
       const monthly = s.hb.monthly;
       let maxMPos = 0, maxMNeg = 0;
       monthly.forEach(m => {
@@ -6842,7 +6931,6 @@
       const yMaxA = rawMaxPos > 0 ? Math.ceil(rawMaxPos / stepA) * stepA : stepA * 0.5;
       const yMinA = rawMaxNeg > 0 ? -Math.ceil(rawMaxNeg / stepA) * stepA : -stepA * 0.5;
       const mapYA = (v) => pY + ((yMaxA - v) / Math.max(1e-6, yMaxA - yMinA)) * pH;
-      const yZeroA = mapYA(0);
 
       let gridA = "";
       for (let v = yMinA; v <= yMaxA + stepA * 0.01; v += stepA) {
@@ -6850,13 +6938,13 @@
         if (y < pY - 1 || y > pY + pH + 1) continue;
         const isZero = Math.abs(v) < stepA * 0.05;
         gridA += `
-          <line x1="${pX}" y1="${y.toFixed(1)}" x2="${pX + pW}" y2="${y.toFixed(1)}" stroke="${isZero ? t.text : t.grid}" stroke-width="${isZero ? 1.1 : 0.6}" stroke-dasharray="${isZero ? 'none' : '3,3'}"/>
-          <text x="${pX - 8}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="${isZero ? t.text : t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="${isZero ? '700' : '400'}">${isZero ? '0' : fmtHbSigned(v, s.dec === 1 && stepA < 2 ? 1 : 0)}</text>
+          <line x1="${pX}" y1="${y.toFixed(1)}" x2="${pX + pW}" y2="${y.toFixed(1)}" stroke="${isZero ? t.text : t.grid}" stroke-width="${isZero ? 1.4 : 0.8}" stroke-dasharray="${isZero ? 'none' : '3,3'}"/>
+          <text x="${pX - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="${isZero ? t.text : t.muted}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="${isZero ? '700' : '500'}">${isZero ? '0' : fmtHbSigned(v, s.dec === 1 && stepA < 2 ? 1 : 0)}</text>
         `;
       }
 
       const slotW = pW / 12;
-      const barW = Math.min(28, slotW - 14);
+      const barW = Math.min(30, slotW - 12);
       let barsA = "";
       let hitsA = "";
       const posOrder = ["heating", "people", "sunRad", "equipment", "lighting", "mixing", "transmission", "infiltration", "venting", "ventilation", "cooling"];
@@ -6876,7 +6964,7 @@
           if (v <= 0.001) return;
           const yTop = mapYA(posCum + v);
           const yBot = mapYA(posCum);
-          barsA += `<rect x="${bx.toFixed(1)}" y="${yTop.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(0.8, yBot - yTop).toFixed(1)}" fill="${cols[k]}" fill-opacity="${op}"/>`;
+          barsA += `<rect x="${bx.toFixed(1)}" y="${yTop.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, yBot - yTop).toFixed(1)}" fill="${cols[k]}" fill-opacity="${op}"/>`;
           posCum += v;
         });
 
@@ -6887,13 +6975,12 @@
           if (v >= -0.001) return;
           const yTop = mapYA(negCum);
           const yBot = mapYA(negCum + v);
-          barsA += `<rect x="${bx.toFixed(1)}" y="${yTop.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(0.8, yBot - yTop).toFixed(1)}" fill="${cols[k]}" fill-opacity="${op}"/>`;
+          barsA += `<rect x="${bx.toFixed(1)}" y="${yTop.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, yBot - yTop).toFixed(1)}" fill="${cols[k]}" fill-opacity="${op}"/>`;
           negCum += v;
         });
 
-        barsA += `<text x="${cx.toFixed(1)}" y="${pY + pH + 15}" text-anchor="middle" fill="${inPeriod ? t.text : t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="${inPeriod ? '600' : '400'}" opacity="${inPeriod ? '1' : '0.5'}">${MONTH_NAMES[mi]}</text>`;
+        barsA += `<text x="${cx.toFixed(1)}" y="${pY + pH + 17}" text-anchor="middle" fill="${inPeriod ? t.text : t.muted}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="${inPeriod ? '700' : '400'}" opacity="${inPeriod ? '1' : '0.45'}">${MONTH_NAMES[mi]}</text>`;
 
-        // Build compact tooltip payload
         const mGains = HB_COMP_DEFS.reduce((acc, c) => acc + Math.max(0, m[c.key] || 0), 0) / s.monthDivisor;
         const mLosses = HB_COMP_DEFS.reduce((acc, c) => acc + Math.min(0, m[c.key] || 0), 0) / s.monthDivisor;
         const topLines = HB_COMP_DEFS
@@ -6907,9 +6994,8 @@
       });
 
       // =========================================================================
-      // PANEL B: COMPONENT BALANCE DIVERGING BARS (TOP RIGHT — BSIM UPGRADE)
+      // PANEL B: COMPONENT BALANCE DIVERGING BARS
       // =========================================================================
-      const bX = 716, bY = 140, bW = 434, bH = 236;
       const activeComps = [];
       s.gainsList.forEach(c => activeComps.push(c));
       if (!activeComps.some(c => c.key === "heating") && !s.lossesList.some(c => c.key === "heating")) {
@@ -6920,7 +7006,9 @@
 
       const maxCompGain = Math.max(0.1, ...activeComps.map(c => Math.max(0, c.val / s.divisor)));
       const maxCompLoss = Math.max(0.1, ...activeComps.map(c => Math.max(0, -(c.val / s.divisor))));
-      const barLeft = 140, barRight = bW - 52;
+      const lblRightX = isCompact ? 114 : 96;
+      const barLeft = isCompact ? 186 : 158;
+      const barRight = bW - (isCompact ? 70 : 60);
       const barSpan = barRight - barLeft;
       const zeroRatio = Math.max(0.28, Math.min(0.72, maxCompLoss / (maxCompLoss + maxCompGain)));
       const zeroX = barLeft + zeroRatio * barSpan;
@@ -6928,17 +7016,17 @@
       const lossScale = (zeroX - barLeft - 4) / maxCompLoss;
       const rowCountB = Math.max(1, activeComps.length);
       const rowStepB = Math.min(23, (bH - 36) / rowCountB);
-      const barH = Math.min(13, Math.max(8, rowStepB - 7));
+      const barH = Math.min(14, Math.max(9, rowStepB - 7));
 
       let rowsB = `
-        <text x="${zeroX - 6}" y="16" text-anchor="end" fill="${t.air}" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="700">← LOSSES</text>
-        <text x="${zeroX + 6}" y="16" text-anchor="start" fill="${t.accent}" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="700">GAINS →</text>
-        <line x1="${zeroX.toFixed(1)}" y1="22" x2="${zeroX.toFixed(1)}" y2="${bH - 12}" stroke="${t.text}" stroke-width="1"/>
+        <text x="${zeroX - 6}" y="17" text-anchor="end" fill="${t.air}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="700">← LOSSES</text>
+        <text x="${zeroX + 6}" y="17" text-anchor="start" fill="${t.accent}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="700">GAINS →</text>
+        <line x1="${zeroX.toFixed(1)}" y1="23" x2="${zeroX.toFixed(1)}" y2="${bH - 10}" stroke="${t.text}" stroke-width="1.2"/>
       `;
 
       activeComps.forEach((c, idx) => {
         const extraGap = idx >= splitIdx && splitIdx > 0 ? 6 : 0;
-        const ry = 28 + idx * rowStepB + extraGap;
+        const ry = 29 + idx * rowStepB + extraGap;
         const v = c.val / s.divisor;
         const isSel = focusKey === c.key;
         const rowOp = (!isFocused || isSel) ? 1 : 0.25;
@@ -6947,29 +7035,28 @@
         const bw = v >= 0 ? v * gainScale : Math.abs(v) * lossScale;
         const bx = v >= 0 ? zeroX : zeroX - bw;
         const valText = Math.abs(v) < 0.05 ? "0" : fmtHbSigned(v, s.dec);
-        const valX = v >= 0 ? Math.min(bW - 8, zeroX + bw + 5) : Math.max(92, zeroX - bw - 5);
+        const valX = v >= 0 ? Math.min(bW - 8, zeroX + bw + 6) : Math.max(lblRightX + 6, zeroX - bw - 6);
         const valAnchor = v >= 0 ? "start" : "end";
 
         if (idx === splitIdx && splitIdx > 0 && splitIdx < activeComps.length) {
-          rowsB += `<line x1="12" y1="${(ry - 4).toFixed(1)}" x2="${bW - 12}" y2="${(ry - 4).toFixed(1)}" stroke="${t.grid}" stroke-width="0.7" stroke-dasharray="3,3"/>`;
+          rowsB += `<line x1="12" y1="${(ry - 4).toFixed(1)}" x2="${bW - 12}" y2="${(ry - 4).toFixed(1)}" stroke="${t.grid}" stroke-width="0.9" stroke-dasharray="3,3"/>`;
         }
 
         rowsB += `
           <g class="hb-comp-row hm-cell" data-comp="${c.key}" data-mode="hbcomp" data-label="${c.label}" data-bsim="${c.bsim}" data-val="${valText} ${s.unitLbl}" data-pct="${pct}%" data-side="${v >= 0 ? 'Heat Gain' : 'Heat Loss'}" style="cursor:pointer;" opacity="${rowOp}">
             <rect x="6" y="${(ry - 2).toFixed(1)}" width="${bW - 12}" height="${(rowStepB).toFixed(1)}" fill="transparent" data-export-ignore="true"/>
-            <text x="86" y="${(ry + barH - 2).toFixed(1)}" text-anchor="end" fill="${isSel ? t.accent : t.text}" font-family="'Inter', sans-serif" font-size="9.5" font-weight="${isSel ? '700' : '500'}">${c.label}</text>
-            ${bw > 0.5 ? `<rect x="${bx.toFixed(1)}" y="${ry.toFixed(1)}" width="${Math.max(1.5, bw).toFixed(1)}" height="${barH.toFixed(1)}" rx="1.5" fill="${cols[c.key]}"/>` : ''}
-            <text x="${valX.toFixed(1)}" y="${(ry + barH - 2).toFixed(1)}" text-anchor="${valAnchor}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="${isSel ? '700' : '600'}">${valText}</text>
+            <text x="${lblRightX}" y="${(ry + barH - 2).toFixed(1)}" text-anchor="end" fill="${isSel ? t.accent : t.text}" font-family="'Inter', sans-serif" font-size="${isCompact ? 11.5 : 11}" font-weight="${isSel ? '700' : '500'}">${c.label}</text>
+            ${bw > 0.5 ? `<rect x="${bx.toFixed(1)}" y="${ry.toFixed(1)}" width="${Math.max(1.8, bw).toFixed(1)}" height="${barH.toFixed(1)}" rx="1.5" fill="${cols[c.key]}"/>` : ''}
+            <text x="${valX.toFixed(1)}" y="${(ry + barH - 2).toFixed(1)}" text-anchor="${valAnchor}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="${isCompact ? 11 : 10}" font-weight="${isSel ? '700' : '600'}">${valText}</text>
           </g>
         `;
       });
 
       // =========================================================================
-      // PANEL C: EQUILIBRIUM BARS & RANKED FLOW LEDGER (BOTTOM LEFT)
+      // PANEL C: EQUILIBRIUM BARS & RANKED FLOW LEDGER
       // =========================================================================
-      const cX = 50, cY = 446, cW = 535, cH = 224;
-      const eqW = cW - 165;
-      const eqX = 112;
+      const eqX = 100;
+      const eqW = Math.max(80, cW - eqX - 66);
       const gSafe = Math.max(0.001, s.totalGains);
       const lSafe = Math.max(0.001, Math.abs(s.totalLosses));
 
@@ -6978,44 +7065,47 @@
       s.gainsList.forEach(c => {
         const w = (c.val / gSafe) * eqW;
         if (w >= 0.8) {
-          gainSegs += `<rect x="${gx.toFixed(1)}" y="18" width="${w.toFixed(1)}" height="11" fill="${cols[c.key]}" fill-opacity="${!isFocused || focusKey === c.key ? 1 : 0.22}"/>`;
+          gainSegs += `<rect x="${gx.toFixed(1)}" y="17" width="${w.toFixed(1)}" height="12" fill="${cols[c.key]}" fill-opacity="${!isFocused || focusKey === c.key ? 1 : 0.22}"/>`;
           gx += w;
         }
       });
       s.lossesList.forEach(c => {
         const w = (Math.abs(c.val) / lSafe) * eqW;
         if (w >= 0.8) {
-          lossSegs += `<rect x="${lx.toFixed(1)}" y="34" width="${w.toFixed(1)}" height="11" fill="${cols[c.key]}" fill-opacity="${!isFocused || focusKey === c.key ? 1 : 0.22}"/>`;
+          lossSegs += `<rect x="${lx.toFixed(1)}" y="34" width="${w.toFixed(1)}" height="12" fill="${cols[c.key]}" fill-opacity="${!isFocused || focusKey === c.key ? 1 : 0.22}"/>`;
           lx += w;
         }
       });
 
+      const midCol = Math.round(cW / 2);
+      const maxLedgerRows = Math.max(3, Math.min(6, Math.floor((cH - 80) / 18)));
+      const ledStep = Math.min(25, Math.max(16, Math.floor((cH - 86) / Math.max(1, maxLedgerRows))));
       let ledgerLeft = "", ledgerRight = "";
-      s.gainsList.slice(0, 6).forEach((c, idx) => {
-        const ry = 84 + idx * 22;
+      s.gainsList.slice(0, maxLedgerRows).forEach((c, idx) => {
+        const ry = 86 + idx * ledStep;
         const pct = Math.round((c.val / gSafe) * 100);
         const isSel = focusKey === c.key;
         ledgerLeft += `
           <g class="hb-comp-row" data-comp="${c.key}" style="cursor:pointer;" opacity="${!isFocused || isSel ? 1 : 0.28}">
-            <rect x="14" y="${ry - 12}" width="244" height="19" fill="transparent" data-export-ignore="true"/>
-            <rect x="18" y="${ry - 8}" width="8" height="8" rx="1.5" fill="${cols[c.key]}"/>
-            <text x="32" y="${ry}" fill="${t.text}" font-family="'Inter', sans-serif" font-size="10" font-weight="${isSel ? '700' : '500'}">${c.label}${isSel ? ' ●' : ''}</text>
-            <text x="214" y="${ry}" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="600">+${formatDK(c.val / s.divisor, s.dec)}</text>
-            <text x="252" y="${ry}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5">${pct}%</text>
+            <rect x="12" y="${ry - 13}" width="${midCol - 20}" height="20" fill="transparent" data-export-ignore="true"/>
+            <rect x="18" y="${ry - 9}" width="9" height="9" rx="1.5" fill="${cols[c.key]}"/>
+            <text x="33" y="${ry}" fill="${t.text}" font-family="'Inter', sans-serif" font-size="${cW < 450 ? 10.5 : 11.5}" font-weight="${isSel ? '700' : '500'}">${c.label}${isSel ? ' ●' : ''}</text>
+            <text x="${midCol - 44}" y="${ry}" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">+${formatDK(c.val / s.divisor, s.dec)}</text>
+            <text x="${midCol - 10}" y="${ry}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="10">${pct}%</text>
           </g>
         `;
       });
-      s.lossesList.slice(0, 6).forEach((c, idx) => {
-        const ry = 84 + idx * 22;
+      s.lossesList.slice(0, maxLedgerRows).forEach((c, idx) => {
+        const ry = 86 + idx * ledStep;
         const pct = Math.round((Math.abs(c.val) / lSafe) * 100);
         const isSel = focusKey === c.key;
         ledgerRight += `
           <g class="hb-comp-row" data-comp="${c.key}" style="cursor:pointer;" opacity="${!isFocused || isSel ? 1 : 0.28}">
-            <rect x="276" y="${ry - 12}" width="246" height="19" fill="transparent" data-export-ignore="true"/>
-            <rect x="282" y="${ry - 8}" width="8" height="8" rx="1.5" fill="${cols[c.key]}"/>
-            <text x="296" y="${ry}" fill="${t.text}" font-family="'Inter', sans-serif" font-size="10" font-weight="${isSel ? '700' : '500'}">${c.label}${isSel ? ' ●' : ''}</text>
-            <text x="480" y="${ry}" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="9" font-weight="600">${fmtHbSigned(c.val / s.divisor, s.dec)}</text>
-            <text x="518" y="${ry}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5">${pct}%</text>
+            <rect x="${midCol + 8}" y="${ry - 13}" width="${midCol - 20}" height="20" fill="transparent" data-export-ignore="true"/>
+            <rect x="${midCol + 14}" y="${ry - 9}" width="9" height="9" rx="1.5" fill="${cols[c.key]}"/>
+            <text x="${midCol + 29}" y="${ry}" fill="${t.text}" font-family="'Inter', sans-serif" font-size="${cW < 450 ? 10.5 : 11.5}" font-weight="${isSel ? '700' : '500'}">${c.label}${isSel ? ' ●' : ''}</text>
+            <text x="${cW - 48}" y="${ry}" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">${fmtHbSigned(c.val / s.divisor, s.dec)}</text>
+            <text x="${cW - 12}" y="${ry}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="10">${pct}%</text>
           </g>
         `;
       });
@@ -7023,7 +7113,6 @@
       // =========================================================================
       // PANEL D: DESIGN PROCESS LEVERS — WINTER (OCT–MAR) VS. SUMMER (APR–SEP)
       // =========================================================================
-      const dX = 605, dY = 446, dW = 545, dH = 224;
       const seasonDiv = s.unitMode === "specific" ? s.area : (s.unitMode === "monthmean" ? 6 : 1);
       const levers = [
         { label: "Envelope (Trans+Inf)", w: (s.winter.transmission + s.winter.infiltration) / seasonDiv, su: (s.summer.transmission + s.summer.infiltration) / seasonDiv, col: cols.transmission },
@@ -7036,31 +7125,34 @@
         levers.push({ label: "Zone Mixing", w: s.winter.mixing / seasonDiv, su: s.summer.mixing / seasonDiv, col: cols.mixing });
       }
 
+      const dFootY = dH - (isCompact ? 30 : 42);
       const maxLevAbs = Math.max(1, ...levers.flatMap(l => [Math.abs(l.w), Math.abs(l.su)]));
-      const lLeft = 154, lRight = dW - 112;
+      const lLeft = Math.min(176, Math.round(dW * 0.34));
+      const lRight = dW - Math.min(134, Math.max(96, Math.round(dW * 0.23)));
       const lMid = lLeft + (lRight - lLeft) * 0.5;
-      const lScale = ((lRight - lLeft) * 0.47) / maxLevAbs;
-      const lStep = levers.length > 5 ? 22 : 26;
+      const lScale = ((lRight - lLeft) * 0.45) / maxLevAbs;
+      const lStep = Math.min(28, Math.max(15, Math.floor((dFootY - 40) / Math.max(1, levers.length))));
+      const levBarH = Math.min(7.5, Math.max(5, (lStep - 5) / 2));
 
       let rowsD = `
-        <line x1="${lMid.toFixed(1)}" y1="26" x2="${lMid.toFixed(1)}" y2="${26 + levers.length * lStep}" stroke="${t.text}" stroke-width="0.9"/>
-        <rect x="334" y="10" width="9" height="6" rx="1" fill="${t.text}" fill-opacity="0.85"/>
-        <text x="347" y="16" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="600">OCT–MAR</text>
-        <rect x="412" y="10" width="9" height="6" rx="1" fill="${t.text}" fill-opacity="0.32"/>
-        <text x="425" y="16" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="7.5" font-weight="600">APR–SEP</text>
+        <line x1="${lMid.toFixed(1)}" y1="24" x2="${lMid.toFixed(1)}" y2="${26 + levers.length * lStep}" stroke="${t.text}" stroke-width="1.1"/>
+        <rect x="${dW - 216}" y="10" width="10" height="7" rx="1" fill="${t.text}" fill-opacity="0.88"/>
+        <text x="${dW - 202}" y="17" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="700">OCT–MAR</text>
+        <rect x="${dW - 118}" y="10" width="10" height="7" rx="1" fill="${t.text}" fill-opacity="0.34"/>
+        <text x="${dW - 104}" y="17" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="700">APR–SEP</text>
       `;
 
       levers.forEach((lv, idx) => {
-        const ry = 32 + idx * lStep;
+        const ry = 28 + idx * lStep;
         const wLen = Math.abs(lv.w) * lScale;
         const sLen = Math.abs(lv.su) * lScale;
         const wX = lv.w >= 0 ? lMid : lMid - wLen;
         const sX = lv.su >= 0 ? lMid : lMid - sLen;
         rowsD += `
-          <text x="148" y="${ry + 10}" text-anchor="end" fill="${t.text}" font-family="'Inter', sans-serif" font-size="9.5" font-weight="500">${lv.label}</text>
-          <rect x="${wX.toFixed(1)}" y="${ry}" width="${Math.max(Math.abs(lv.w) > 0.05 ? 1.5 : 0, wLen).toFixed(1)}" height="6.5" rx="1" fill="${lv.col}" fill-opacity="0.92"/>
-          <rect x="${sX.toFixed(1)}" y="${ry + 7.5}" width="${Math.max(Math.abs(lv.su) > 0.05 ? 1.5 : 0, sLen).toFixed(1)}" height="6.5" rx="1" fill="${lv.col}" fill-opacity="0.35"/>
-          <text x="${dW - 14}" y="${ry + 10}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">${fmtHbSigned(lv.w, s.dec)} / ${fmtHbSigned(lv.su, s.dec)}</text>
+          <text x="${lLeft - 8}" y="${ry + 11}" text-anchor="end" fill="${t.text}" font-family="'Inter', sans-serif" font-size="${isCompact ? 11 : 11}" font-weight="500">${lv.label}</text>
+          <rect x="${wX.toFixed(1)}" y="${ry}" width="${Math.max(Math.abs(lv.w) > 0.05 ? 1.8 : 0, wLen).toFixed(1)}" height="${levBarH}" rx="1" fill="${lv.col}" fill-opacity="0.92"/>
+          <rect x="${sX.toFixed(1)}" y="${ry + levBarH + 1.2}" width="${Math.max(Math.abs(lv.su) > 0.05 ? 1.8 : 0, sLen).toFixed(1)}" height="${levBarH}" rx="1" fill="${lv.col}" fill-opacity="0.36"/>
+          <text x="${dW - 14}" y="${ry + 11}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="${isCompact ? 10 : 9.5}" font-weight="500">${fmtHbSigned(lv.w, s.dec)} / ${fmtHbSigned(lv.su, s.dec)}</text>
         `;
       });
 
@@ -7098,11 +7190,11 @@
         {
           label: "SHARE OF SIDE",
           value: `${Math.round((Math.abs(s.totals[focusKey]) / (s.totals[focusKey] >= 0 ? gSafe : lSafe)) * 100)}%`,
-          sub: s.totals[focusKey] >= 0 ? `Of +${formatDK(s.totalGains / s.divisor, s.dec)} ${s.unitLbl} total gains` : `Of ${fmtHbSigned(s.totalLosses / s.divisor, s.dec)} ${s.unitLbl} total losses`,
+          sub: s.totals[focusKey] >= 0 ? `Of +${formatDK(s.totalGains / s.divisor, s.dec)} ${s.unitLbl} gains` : `Of ${fmtHbSigned(s.totalLosses / s.divisor, s.dec)} ${s.unitLbl} losses`,
           col: t.text
         },
         {
-          label: "OCT–MAR (HEATING SEASON)",
+          label: "OCT–MAR (HEATING)",
           value: `${fmtHbSigned(s.winter[focusKey] / seasonDiv, s.dec)} ${s.unitLbl}`,
           sub: `Apr–Sep: ${fmtHbSigned(s.summer[focusKey] / seasonDiv, s.dec)} ${s.unitLbl}`,
           col: cols[focusKey]
@@ -7110,14 +7202,14 @@
         {
           label: "CLICK ANY ROW TO RESET",
           value: `${formatDK(s.totalGains / s.divisor, s.dec)} ${s.unitLbl}`,
-          sub: `Total zone thermal turnover (${s.pInfo.short})`,
+          sub: `Total thermal turnover (${s.pInfo.short})`,
           col: t.muted
         }
       ] : [
         {
           label: `THERMAL TURNOVER (${s.pInfo.short.toUpperCase()})`,
           value: `${formatDK(s.totalGains / s.divisor, s.dec)} ${s.unitLbl}`,
-          sub: `Gains = |Losses| · Area ${s.area} m² (${formatDK(s.totalGains / s.area, 1)} kWh/m²)`,
+          sub: `Gains = |Losses| · ${formatDK(s.totalGains / s.area, 1)} kWh/m²`,
           col: t.text
         },
         {
@@ -7135,87 +7227,89 @@
         {
           label: "ACTIVE HEATING / COOLING",
           value: `${formatDK(heatVal, s.dec)} / ${formatDK(coolVal, s.dec)} ${s.unitLbl}`,
-          sub: `Heating is ${heatShare}% of total heat input (${formatDK(s.totals.heating / s.area, 1)} kWh/m²)`,
+          sub: `Heating ${heatShare}% of input (${formatDK(s.totals.heating / s.area, 1)} kWh/m²)`,
           col: heatVal > 0.05 ? cols.heating : t.ok
         }
       ];
 
       let reportKpiSvg = "";
+      const kpiColW = isCompact ? Math.round(contentW / 2) : Math.round(contentW / 4);
       kpiItems.forEach((item, idx) => {
-        const kx = 50 + idx * 282;
+        const kx = isCompact ? (padX + (idx % 2) * kpiColW) : (padX + idx * kpiColW);
+        const ky = isCompact ? (kpiTopY + Math.floor(idx / 2) * 58) : kpiTopY;
+        const showVDiv = isCompact ? (idx % 2 === 1) : (idx > 0);
         reportKpiSvg += `
-          <g transform="translate(${kx}, 714)">
-            ${idx > 0 ? `<line x1="-18" y1="2" x2="-18" y2="54" stroke="${t.grid}" stroke-width="1"/>` : ''}
-            <text x="0" y="10" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600" letter-spacing="0.6">${item.label}</text>
-            <text x="0" y="35" fill="${item.col}" font-family="'Inter', sans-serif" font-size="19" font-weight="700" letter-spacing="-0.4">${item.value}</text>
-            <text x="0" y="52" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5">${item.sub}</text>
+          <g transform="translate(${kx}, ${ky})">
+            ${showVDiv ? `<line x1="-14" y1="2" x2="-14" y2="${isCompact ? 48 : 56}" stroke="${t.grid}" stroke-width="1"/>` : ''}
+            <text x="0" y="11" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="700" letter-spacing="0.4">${item.label}</text>
+            <text x="0" y="${isCompact ? 34 : 37}" fill="${item.col}" font-family="'Inter', sans-serif" font-size="${W < 600 ? 18 : (isCompact ? 20 : 22)}" font-weight="700" letter-spacing="-0.4">${item.value}</text>
+            <text x="0" y="${isCompact ? 49 : 55}" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="10">${item.sub}</text>
           </g>
         `;
       });
 
       return `
-        <svg id="exportedSvg" class="main-svg hb-svg-root" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+        <svg id="exportedSvg" class="main-svg hb-svg-root" data-a4-native="true" data-hb-custom-size="true" data-hb-compact="${isCompact}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
           <rect class="hb-bg-clear" width="${W}" height="${H}" fill="${t.bg}"/>
           ${buildBoardHeader(
             isFocused ? `08 // HEAT BALANCE — ${focusDef.label.toUpperCase()} (${focusDef.bsim})` : `08 // ZONE HEAT BALANCE — ${s.pInfo.label.toUpperCase()}`,
-            `Thermal gains vs. losses equilibrium, monthly profile, and winter/summer design levers (${s.unitLbl}) — ${srcTxt}`,
-            kpis, t
+            W < 680 ? `${s.pInfo.label} (${s.unitLbl}) — ${srcTxt}` : `Thermal gains vs. losses equilibrium, monthly profile, and winter/summer levers (${s.unitLbl}) — ${srcTxt}`,
+            kpis, t, null, W
           )}
 
           <!-- PANEL A: MONTHLY DIVERGING STACK -->
           <g>
-            <text x="50" y="117" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">A // MONTHLY HEAT BALANCE (${s.monthUnitLbl.toUpperCase()} / MONTH)</text>
-            <text x="688" y="117" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5">${isFocused ? `ISOLATED: ${focusDef.label.toUpperCase()} (CLICK BG TO RESET)` : 'GAINS (+) ABOVE ZERO · LOSSES (−) BELOW ZERO'}</text>
+            <text x="${padX}" y="${pY - 18}" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="11.5" font-weight="700">A // MONTHLY HEAT BALANCE (${s.monthUnitLbl.toUpperCase()} / MO)</text>
+            <text x="${pX + pW}" y="${pY - 18}" text-anchor="end" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5">${isFocused ? `ISOLATED: ${focusDef.label.toUpperCase()}` : 'GAINS (+) · LOSSES (−)'}</text>
             <rect x="${pX}" y="${pY}" width="${pW}" height="${pH}" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
             ${gridA}
             ${barsA}
-            <rect x="${pX}" y="${pY}" width="${pW}" height="${pH}" fill="none" stroke="${t.text}" stroke-width="0.8"/>
-            <text x="${pX - 46}" y="${pY + pH / 2}" text-anchor="middle" transform="rotate(-90 ${pX - 46} ${pY + pH / 2})" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="600">${s.monthUnitLbl.toUpperCase()} / MO</text>
+            <rect x="${pX}" y="${pY}" width="${pW}" height="${pH}" fill="none" stroke="${t.text}" stroke-width="1"/>
+            <text x="${pX - 50}" y="${pY + pH / 2}" text-anchor="middle" transform="rotate(-90 ${pX - 50} ${pY + pH / 2})" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="600">${s.monthUnitLbl.toUpperCase()} / MO</text>
             ${hitsA}
           </g>
 
           <!-- PANEL B: COMPONENT BALANCE DIVERGING BARS -->
           <g transform="translate(${bX}, ${bY})">
-            <text x="0" y="-23" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">B // COMPONENT BALANCE (${s.pInfo.short.toUpperCase()} · ${s.unitLbl.toUpperCase()})</text>
+            <text x="0" y="-14" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="11.5" font-weight="700">B // COMPONENT BALANCE (${s.pInfo.short.toUpperCase()} · ${s.unitLbl.toUpperCase()})</text>
             <rect x="0" y="0" width="${bW}" height="${bH}" rx="4" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
             ${rowsB}
           </g>
 
           <!-- PANEL C: EQUILIBRIUM & FLOW LEDGER -->
           <g transform="translate(${cX}, ${cY})">
-            <text x="0" y="-18" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">C // GAINS VS. LOSSES EQUILIBRIUM (CLICK ANY ROW TO ISOLATE)</text>
+            <text x="0" y="-14" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="11.5" font-weight="700">C // GAINS VS. LOSSES EQUILIBRIUM (CLICK TO ISOLATE)</text>
             <rect x="0" y="0" width="${cW}" height="${cH}" rx="4" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
-            <text x="18" y="27" fill="${t.accent}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="700">GAINS (+)</text>
-            <rect x="${eqX}" y="18" width="${eqW}" height="11" rx="1.5" fill="${t.grid}"/>
+            <text x="18" y="27" fill="${t.accent}" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="700">GAINS (+)</text>
+            <rect x="${eqX}" y="17" width="${eqW}" height="12" rx="1.5" fill="${t.grid}"/>
             ${gainSegs}
-            <text x="${cW - 14}" y="27" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="700">+${formatDK(s.totalGains / s.divisor, s.dec)}</text>
+            <text x="${cW - 14}" y="27" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="700">+${formatDK(s.totalGains / s.divisor, s.dec)}</text>
 
-            <text x="18" y="43" fill="${t.air}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="700">LOSSES (−)</text>
-            <rect x="${eqX}" y="34" width="${eqW}" height="11" rx="1.5" fill="${t.grid}"/>
+            <text x="18" y="44" fill="${t.air}" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="700">LOSSES (−)</text>
+            <rect x="${eqX}" y="34" width="${eqW}" height="12" rx="1.5" fill="${t.grid}"/>
             ${lossSegs}
-            <text x="${cW - 14}" y="43" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="8.5" font-weight="700">${fmtHbSigned(s.totalLosses / s.divisor, s.dec)}</text>
+            <text x="${cW - 14}" y="44" text-anchor="end" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="700">${fmtHbSigned(s.totalLosses / s.divisor, s.dec)}</text>
 
-            <line x1="16" y1="56" x2="${cW - 16}" y2="56" stroke="${t.grid}" stroke-width="1"/>
-            <text x="18" y="69" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="700">HEAT GAINS (${s.unitLbl})</text>
-            <text x="282" y="69" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="700">HEAT LOSSES (${s.unitLbl})</text>
-            <line x1="268" y1="62" x2="268" y2="${cH - 12}" stroke="${t.grid}" stroke-width="0.8"/>
+            <line x1="16" y1="55" x2="${cW - 16}" y2="55" stroke="${t.grid}" stroke-width="1"/>
+            <text x="18" y="69" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="700">HEAT GAINS (${s.unitLbl})</text>
+            <text x="${midCol + 14}" y="69" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="700">HEAT LOSSES (${s.unitLbl})</text>
+            <line x1="${midCol}" y1="60" x2="${midCol}" y2="${cH - 10}" stroke="${t.grid}" stroke-width="0.9"/>
             ${ledgerLeft}
             ${ledgerRight}
           </g>
 
           <!-- PANEL D: DESIGN PROCESS LEVERS (WINTER VS SUMMER) -->
           <g transform="translate(${dX}, ${dY})">
-            <text x="0" y="-18" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="10.5" font-weight="600">D // DESIGN LEVERS — WINTER VS. SUMMER (${s.unitLbl.toUpperCase()})</text>
+            <text x="0" y="-14" fill="${t.text}" font-family="'JetBrains Mono', monospace" font-size="11.5" font-weight="700">D // DESIGN LEVERS — WINTER VS. SUMMER (${s.unitLbl.toUpperCase()})</text>
             <rect x="0" y="0" width="${dW}" height="${dH}" rx="4" fill="${t.cardBg}" stroke="${t.grid}" stroke-width="1"/>
             ${rowsD}
-            <line x1="16" y1="172" x2="${dW - 16}" y2="172" stroke="${t.grid}" stroke-width="1"/>
-            <text x="18" y="191" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="600">WINTER FREE GAINS: <tspan fill="${t.text}" font-weight="700">${freeGainPct}%</tspan></text>
-            <text x="210" y="191" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="600">LOSS SPLIT: <tspan fill="${t.air}" font-weight="700">Air ${airLossPct}%</tspan> / <tspan fill="${t.ok}" font-weight="700">Trans ${transLossPct}%</tspan></text>
-            <text x="18" y="210" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="8">MEAN CLIMATE (${s.pInfo.short.toUpperCase()}): <tspan fill="${t.text}" font-weight="600">${climateStr}</tspan></text>
+            <line x1="16" y1="${dFootY - 12}" x2="${dW - 16}" y2="${dFootY - 12}" stroke="${t.grid}" stroke-width="1"/>
+            <text x="18" y="${dFootY + 4}" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="600">WINTER FREE GAINS: <tspan fill="${t.text}" font-weight="700">${freeGainPct}%</tspan>   ·   LOSS SPLIT: <tspan fill="${t.air}" font-weight="700">Air ${airLossPct}%</tspan> / <tspan fill="${t.ok}" font-weight="700">Trans ${transLossPct}%</tspan></text>
+            <text x="18" y="${dFootY + (isCompact ? 19 : 24)}" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-size="10">MEAN CLIMATE (${s.pInfo.short.toUpperCase()}): <tspan fill="${t.text}" font-weight="600">${climateStr}</tspan></text>
           </g>
 
           <!-- BOTTOM KPI STRIP -->
-          <line x1="50" y1="698" x2="1150" y2="698" stroke="${t.grid}" stroke-width="1"/>
+          <line x1="${padX}" y1="${kpiTopY - 14}" x2="${W - padX}" y2="${kpiTopY - 14}" stroke="${t.grid}" stroke-width="1"/>
           ${reportKpiSvg}
         </svg>
       `;
@@ -8054,33 +8148,36 @@
     document.getElementById("figureSizePreset").addEventListener("change", (e) => {
       const p = e.target.value;
       state.figurePreset = p;
-      if (p === "full") { state.figureWidth = 1200; state.figureTextScale = "a4"; }
-      else if (p === "half") { state.figureWidth = 780; state.figureTextScale = "half"; }
-      else if (p === "column") { state.figureWidth = 580; state.figureTextScale = "half"; }
+      if (p === "full") { state.figureWidth = 1200; state.figureTextScale = "a4"; state.hbWidth = 1200; state.hbHeight = 860; }
+      else if (p === "half") { state.figureWidth = 780; state.figureTextScale = "half"; state.hbWidth = 720; state.hbHeight = 1120; }
+      else if (p === "column") { state.figureWidth = 580; state.figureTextScale = "half"; state.hbWidth = 580; state.hbHeight = 1040; }
       const sl = document.getElementById("figureWidthSlider");
       const ts = document.getElementById("figureTextScale");
+      const hw = document.getElementById("hbWidthInput");
+      const hh = document.getElementById("hbHeightInput");
       if (sl) sl.value = state.figureWidth;
       if (ts) ts.value = state.figureTextScale;
+      if (hw) hw.value = state.hbWidth;
+      if (hh) hh.value = state.hbHeight;
       updateFigureWidthLabel();
       savePrefsToStorage();
       updateAll();
     });
     document.getElementById("figureWidthSlider").addEventListener("input", (e) => {
       state.figureWidth = Math.max(460, Math.min(1320, parseInt(e.target.value, 10) || 1200));
+      state.hbWidth = Math.max(480, state.figureWidth);
+      const hw = document.getElementById("hbWidthInput");
+      if (hw) hw.value = state.hbWidth;
       state.figurePreset = state.figureWidth === 1200 ? "full" : (state.figureWidth === 780 ? "half" : (state.figureWidth === 580 ? "column" : "custom"));
       const ps = document.getElementById("figureSizePreset");
       if (ps) ps.value = state.figurePreset;
       updateFigureWidthLabel();
       savePrefsToStorage();
-      // Live resize immediately; re-render if Heat Balance crosses the compact A4 threshold (820 px)
-      const svgEl = document.getElementById("exportedSvg");
-      const isHb = state.activeTab === "heatbalance";
-      const curCompact = svgEl && svgEl.getAttribute("data-hb-compact") === "true";
-      const wantCompact = state.figureWidth <= 820;
-      if (isHb && curCompact !== wantCompact) {
+      if (state.activeTab === "heatbalance") {
         updateAll();
-      } else if (svgEl) {
-        svgEl.style.maxWidth = `${state.figureWidth}px`;
+      } else {
+        const svgEl = document.getElementById("exportedSvg");
+        if (svgEl) svgEl.style.maxWidth = `${state.figureWidth}px`;
       }
     });
     document.getElementById("figureTextScale").addEventListener("change", (e) => {
@@ -8187,6 +8284,30 @@
       state.energyArea = Math.max(5, parseFloat(e.target.value) || 24);
       const enA = document.getElementById("energyAreaInput");
       if (enA) enA.value = state.energyArea;
+      savePrefsToStorage();
+      updateAll();
+    });
+    document.getElementById("hbWidthInput").addEventListener("input", (e) => {
+      const v = parseInt(e.target.value, 10);
+      if (!isFinite(v) || v < 480) return;
+      state.hbWidth = Math.max(480, Math.min(1600, v));
+      savePrefsToStorage();
+      updateAll();
+    });
+    document.getElementById("hbHeightInput").addEventListener("input", (e) => {
+      const v = parseInt(e.target.value, 10);
+      if (!isFinite(v) || v < 520) return;
+      state.hbHeight = Math.max(520, Math.min(1800, v));
+      savePrefsToStorage();
+      updateAll();
+    });
+    document.getElementById("hbSizeResetBtn").addEventListener("click", () => {
+      const isHalf = state.figurePreset === "half";
+      const isCol = state.figurePreset === "column";
+      state.hbWidth = isCol ? 580 : (isHalf ? 720 : 1200);
+      state.hbHeight = isCol ? 1040 : (isHalf ? 1120 : 860);
+      document.getElementById("hbWidthInput").value = state.hbWidth;
+      document.getElementById("hbHeightInput").value = state.hbHeight;
       savePrefsToStorage();
       updateAll();
     });
